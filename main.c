@@ -3,14 +3,89 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
+
+//barebones linalg library. Will adapt as more functions are needed. Will store vectors in R3 as opposed to R4
+//while camera projection with a single R4 matrix is cool and all, I just like thinking about it as a series of operations in R3
+
+typedef struct Vector3 {
+    float x;
+    float y;
+    float z;
+} vec3;
+
+//column matrix
+typedef struct Matrix33 {
+    vec3 c1;
+    vec3 c2; 
+    vec3 c3;
+} mat33;
+
+vec3 scal3(float a, vec3 B) {
+    return (vec3) {
+        B.x * a,
+        B.y * a, 
+        B.z * a
+    };
+}
+
+float dot3(vec3 A, vec3 B) {
+    return A.x * B.x + A.y * B.y + A.z * B.z;
+}
+
+float mag3(vec3 A) {
+    return sqrt(pow(A.x, 2) + pow(A.y, 2) + pow(A.z, 2));
+}
+//projection of A onto B
+vec3 proj3(vec3 A, vec3 B) {
+    return scal3(dot3(A, B) / powf(mag3(B), 2), B);
+}
+
+mat33 mat33t(mat33 A) {
+    return (mat33) {
+        (vec3) {A.c1.x, A.c2.x, A.c3.x},
+        (vec3) {A.c1.y, A.c2.y, A.c3.y},
+        (vec3) {A.c1.z, A.c2.z, A.c3.z}
+    };
+}
+
+vec3 mult33x31(mat33 A, vec3 B) {
+    mat33 At = mat33t(A);
+    return (vec3) {
+        dot3(At.c1, B),
+        dot3(At.c2, B),
+        dot3(At.c3, B)
+    };
+}
+
+mat33 mult33x33(mat33 A, mat33 B) {
+    mat33 At = mat33t(A);
+    return (mat33) {
+        (vec3) {
+            dot3(At.c1, B.c1),
+            dot3(At.c2, B.c1),
+            dot3(At.c3, B.c1)
+        },
+        (vec3) {
+            dot3(At.c1, B.c2),
+            dot3(At.c2, B.c2),
+            dot3(At.c3, B.c2)
+        },
+        (vec3) {
+            dot3(At.c1, B.c3),
+            dot3(At.c2, B.c3),
+            dot3(At.c3, B.c3)
+        }
+    };
+}
 
 const int SCREEN_WIDTH = 1080;
 const int SCREEN_HEIGHT = 720;
 
 int main(int argc, char* args[]) {
     SDL_Window* window = NULL;
-    SDL_Surface* screenSurface = NULL;
-    //you need SDL_Init to use any SDL commands
+    SDL_Renderer* renderer = NULL;
+    //you need SDL_Init to use any SDL commands! remember this plsssss
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
         //SDL_GetError() returns -1 if there is an error
         printf("didn't work bro, here's why:%s\n", SDL_GetError());
@@ -19,29 +94,57 @@ int main(int argc, char* args[]) {
     }
     else {
         window = SDL_CreateWindow("SDL Test", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, SCREEN_WIDTH, SCREEN_HEIGHT, SDL_WINDOW_SHOWN);
+
         if(window == NULL) {
             printf("window not work, here why %s\n", SDL_GetError());
             SDL_Quit();
             return 1;
         }
         else {
-            //makes pointer to window surface so it can be modified
-            screenSurface = SDL_GetWindowSurface(window);
-            SDL_FillRect(screenSurface, NULL, SDL_MapRGB(screenSurface->format, 0xFF, 0xFF, 0xFF));
-            SDL_UpdateWindowSurface(window);
+            //renderer checks for graphics card and stuff idk, this runs on GPU so better!
+            renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+            if(renderer == NULL) {
+                printf("renderer null bro here why: %s\n", SDL_GetError());
+                SDL_DestroyWindow(window);
+                SDL_Quit();
+                return 1;
+            }
+            
             bool running = true;
             SDL_Event e;
-            //keeps window open without using SDL_Delay
+
+            int size = 50;
+            int speed = 10;
+            SDL_Rect square = {SCREEN_WIDTH / 2 - size/2, SCREEN_HEIGHT/2 - size/2, size, size};
+
+            //window loop
             while(running) {
                 while(SDL_PollEvent(&e)) {
+                    //close window sequence
                     if(e.type == SDL_QUIT || e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) {
                         running = false;
                     }
+
                 }
-                SDL_Delay(20);
+                //uint8 is an unsigned 8 bit integer! sdl thing
+                const Uint8* keys = SDL_GetKeyboardState(NULL);
+                //allows for multiple key presses.
+                if (keys[SDL_SCANCODE_LEFT])  square.x -= speed;
+                if (keys[SDL_SCANCODE_RIGHT]) square.x += speed;
+                if (keys[SDL_SCANCODE_UP])    square.y -= speed;
+                if (keys[SDL_SCANCODE_DOWN])  square.y += speed;
+
+                SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+                SDL_RenderClear(renderer);
+
+                SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
+                SDL_RenderFillRect(renderer, &square);
+
+                SDL_RenderPresent(renderer);
             }
         }
     }
+    SDL_DestroyRenderer(renderer);
     //releases memory
     SDL_DestroyWindow(window);
     //ends program
