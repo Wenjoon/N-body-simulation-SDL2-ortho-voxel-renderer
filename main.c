@@ -84,6 +84,9 @@ const int SCREEN_HEIGHT = 720;
         L->pts[L->used] = a; \
         L->used += 1; \
     } \
+    void name##Delete(name* L) {\
+        free(L->pts);\
+    }\
 
 #define List(type, name) \
     typedef struct name##List { \
@@ -104,31 +107,70 @@ const int SCREEN_HEIGHT = 720;
         L->pts[L->used] = a; \
         L->used += 1; \
     } \
+    void name##Delete(name* L) {\
+        free(L->pts);\
+    }\
 
-List(vec3, Points)
-
+//objects contain a list of points, then a list of faces which are pointers to 3 points. Hopefully this works? ahhh
+/*
 typedef struct face {
     vec3* a;
     vec3* b;
     vec3* c;
+} face;
+
+vec3 faceVec(face f) {
+    return cross(add3(*f.b, scal3(-1, *f.a)), add3(*f.c, scal3(-1, *f.a)));
 }
 
-
+List(vec3, Points)
+List(face, Faces)
 
 typedef struct Object {
     vec3 center;
-
+    float radius;
+    Points points;
+    Faces faces;
 } obj;
+
+PtrList(obj, Scene)
+
+obj cubeInit(obj* object, vec3 center, float sideLen) {
+    object->center = center;
+    object->radius = sqrtf(2) * sideLen / 2;
+    for (int x = -1; x <= 1; x += 2) {
+        for (int y = -1; y <= 1; y += 2) {
+            for (int z = -1; z <= 1; z += 2) {
+                PointsAdd(&object->points, (vec3) {center.x + x * sideLen / 2, center.y + y * sideLen / 2, center.z + z * sideLen / 2});
+    }}}
+    
+    
+}
+*/
+
+//voxel system
+List(vec3, voxels)
+
+typedef struct Body {
+    voxels voxels;
+    vec3 center;
+    
+} bdy; 
+
+PtrList(bdy, Bodies)
+
+typedef struct VoxelScene {
+    ;
+    
+}
 
 typedef struct Camera {
     vec3 direction;
     vec3 center;
     float distance;
-
+    Scene* scn;
+    float zoom;
 } cam;
-
-
-
 
 int main(int argc, char* args[]) {
     SDL_Window* window = NULL;
@@ -182,7 +224,7 @@ int main(int argc, char* args[]) {
                 if (keys[SDL_SCANCODE_UP])    square.y -= speed;
                 if (keys[SDL_SCANCODE_DOWN])  square.y += speed;
 
-                SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                 SDL_RenderClear(renderer);
 
                 SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
