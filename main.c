@@ -8,14 +8,19 @@
 //barebones linalg library. Will adapt as more functions are needed. Will store vectors in R3 as opposed to R4
 //while camera projection with a single R4 matrix is cool and all, I just like thinking about it as a series of operations in R3
 
-typedef struct Vector3 {
+typedef struct Vector2{
+    float x;
+    float y;
+} vec2;
+
+typedef struct Vector3{
     float x;
     float y;
     float z;
 } vec3;
 
 //column matrix
-typedef struct Matrix33 {
+typedef struct Matrix33{
     vec3 c1;
     vec3 c2; 
     vec3 c3;
@@ -33,6 +38,14 @@ float dot3(vec3 A, vec3 B) {
     return A.x * B.x + A.y * B.y + A.z * B.z;
 }
 
+vec3 cross(vec3 A, vec3 B) {
+    return (vec3) {
+        A.y * B.z - A.z * B.y,
+        A.z * B.x - A.x * B.z,
+        A.x * B.y - A.y * B.x
+    };
+}
+
 float mag3(vec3 A) {
     return sqrt(pow(A.x, 2) + pow(A.y, 2) + pow(A.z, 2));
 }
@@ -41,46 +54,81 @@ vec3 proj3(vec3 A, vec3 B) {
     return scal3(dot3(A, B) / powf(mag3(B), 2), B);
 }
 
-mat33 mat33t(mat33 A) {
-    return (mat33) {
-        (vec3) {A.c1.x, A.c2.x, A.c3.x},
-        (vec3) {A.c1.y, A.c2.y, A.c3.y},
-        (vec3) {A.c1.z, A.c2.z, A.c3.z}
-    };
+vec3 add3(vec3 A, vec3 B) {
+    return (vec3) {A.x + B.x, A.y + B.y, A.z + B.z};
 }
 
-vec3 mult33x31(mat33 A, vec3 B) {
-    mat33 At = mat33t(A);
-    return (vec3) {
-        dot3(At.c1, B),
-        dot3(At.c2, B),
-        dot3(At.c3, B)
-    };
-}
-
-mat33 mult33x33(mat33 A, mat33 B) {
-    mat33 At = mat33t(A);
-    return (mat33) {
-        (vec3) {
-            dot3(At.c1, B.c1),
-            dot3(At.c2, B.c1),
-            dot3(At.c3, B.c1)
-        },
-        (vec3) {
-            dot3(At.c1, B.c2),
-            dot3(At.c2, B.c2),
-            dot3(At.c3, B.c2)
-        },
-        (vec3) {
-            dot3(At.c1, B.c3),
-            dot3(At.c2, B.c3),
-            dot3(At.c3, B.c3)
-        }
-    };
+vec3 vecnorm(vec3 A) {
+    return scal3(1 / mag3(A), A);
 }
 
 const int SCREEN_WIDTH = 1080;
 const int SCREEN_HEIGHT = 720;
+
+#define PtrList(type, name) \
+    typedef struct name##List { \
+        type** pts; \
+        int used; \
+        int size; \
+    } name; \
+    void name##Init(name* L) { \
+        L->size = 1; \
+        L->used = 0; \
+        L->pts = malloc(sizeof(type*)); \
+    } \
+    void name##Add(name* L, type* a) { \
+        if (L->used == L->size) { \
+            L->size *= 2; \
+            L->pts = realloc(L->pts, sizeof(type*) * L->size); \
+        } \
+        L->pts[L->used] = a; \
+        L->used += 1; \
+    } \
+
+#define List(type, name) \
+    typedef struct name##List { \
+        type* pts; \
+        int used; \
+        int size; \
+    } name; \
+    void name##Init(name* L) { \
+        L->size = 1; \
+        L->used = 0; \
+        L->pts = malloc(sizeof(type)); \
+    } \
+    void name##Add(name* L, type a) { \
+        if (L->used == L->size) { \
+            L->size *= 2; \
+            L->pts = realloc(L->pts, sizeof(type) * L->size); \
+        } \
+        L->pts[L->used] = a; \
+        L->used += 1; \
+    } \
+
+List(vec3, Points)
+
+typedef struct face {
+    vec3* a;
+    vec3* b;
+    vec3* c;
+}
+
+
+
+typedef struct Object {
+    vec3 center;
+
+} obj;
+
+typedef struct Camera {
+    vec3 direction;
+    vec3 center;
+    float distance;
+
+} cam;
+
+
+
 
 int main(int argc, char* args[]) {
     SDL_Window* window = NULL;
