@@ -58,6 +58,10 @@ vec3 add3(vec3 A, vec3 B) {
     return (vec3) {A.x + B.x, A.y + B.y, A.z + B.z};
 }
 
+vec3 sub3(vec3 A, vec3 B) {
+    return (vec3) {A.x - B.x, A.y - B.y, A.z - B.z};
+}
+
 vec3 vecnorm(vec3 A) {
     return scal3(1 / mag3(A), A);
 }
@@ -84,6 +88,14 @@ const int SCREEN_HEIGHT = 720;
         L->pts[L->used] = a; \
         L->used += 1; \
     } \
+    void name##Remove(name* L, int index) { \
+        L->used -= 1;\
+        memmove(&L->pts[index], &L->pts[index + 1], (L->used - (index + 1)) * sizeof(type));\
+        if (L->used == L->size / 2) {\
+            L->size = L->size / 2;\
+            L->pts = realloc(L->pts, sizeof(type) * L->size);\
+        }\
+    }\
     void name##Delete(name* L) {\
         free(L->pts);\
     }\
@@ -107,9 +119,19 @@ const int SCREEN_HEIGHT = 720;
         L->pts[L->used] = a; \
         L->used += 1; \
     } \
+    void name##Remove(name* L, int index) {\
+        L->used -= 1;\
+        memmove(&L->pts[index], &L->pts[index + 1], (L->used - (index + 1)) * sizeof(type));\
+        if (L->used == L->size / 2) {\
+            L->size = L->size / 2;\
+            L->pts = realloc(L->pts, sizeof(type) * L->size);\
+        }\
+    }\
     void name##Delete(name* L) {\
         free(L->pts);\
     }\
+
+List(vec3, Points)
 
 //objects contain a list of points, then a list of faces which are pointers to 3 points. Hopefully this works? ahhh
 /*
@@ -123,7 +145,6 @@ vec3 faceVec(face f) {
     return cross(add3(*f.b, scal3(-1, *f.a)), add3(*f.c, scal3(-1, *f.a)));
 }
 
-List(vec3, Points)
 List(face, Faces)
 
 typedef struct Object {
@@ -144,26 +165,6 @@ obj cubeInit(obj* object, vec3 center, float sideLen) {
                 PointsAdd(&object->points, (vec3) {center.x + x * sideLen / 2, center.y + y * sideLen / 2, center.z + z * sideLen / 2});
     }}}
     
-    
-}
-*/
-
-//voxel system
-List(vec3, voxels)
-
-typedef struct Body {
-    voxels voxels;
-    vec3 center;
-    
-} bdy; 
-
-PtrList(bdy, Bodies)
-
-typedef struct VoxelScene {
-    ;
-    
-}
-
 typedef struct Camera {
     vec3 direction;
     vec3 center;
@@ -171,6 +172,55 @@ typedef struct Camera {
     Scene* scn;
     float zoom;
 } cam;
+}
+*/
+
+//voxel system
+typedef struct Body {
+    Points voxels;
+    vec3 center;
+    float furthestPoint;
+} body;
+//assumes points are defined
+void bodyAutoCenter(body* b) {
+    vec3 avg = {0, 0, 0};
+    for (int x = 0; x < b->voxels.used; x++) {
+        avg = add3(avg, b->voxels.pts[x]);
+    }
+    b->center = scal3(1 / (b->voxels.used + 1), avg);
+}
+//relativization to center point (like r = R + r* from 5a lol)
+//for a general case
+vec3 voxelRelToCenter(body* B, int index) {
+    return sub3(B->voxels.pts[index], B->center);
+}
+//assumes center and points are defined
+void bodyFurthestPoint(body* b) {
+    float FP = 0;
+    for (int x = 0; x < b->voxels.used; x++) {
+        FP = fmaxf(FP, mag3(sub3(b->voxels.pts[x], b->center)));
+    }
+    b->furthestPoint = FP;
+}
+//PLEASE CALL THIS AS LITTLE AS POSSIBLE!
+void bodyHollow(body* b) {
+
+}
+
+PtrList(body, VScene)
+
+typedef struct Camera {
+    vec3 direction;
+    vec3 yz[2];
+    vec3 center;
+    float renderDistance;
+    VScene* scn;
+    float zoom;
+} cam;
+
+VScene testscene;
+
+
 
 int main(int argc, char* args[]) {
     SDL_Window* window = NULL;
