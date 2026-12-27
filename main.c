@@ -19,11 +19,11 @@ typedef struct Vector3{
     float z;
 } vec3;
 
-//column matrix
+//row matrix
 typedef struct Matrix33{
-    vec3 c1;
-    vec3 c2; 
-    vec3 c3;
+    vec3 x;
+    vec3 y; 
+    vec3 z;
 } mat33;
 
 vec3 scal3(float a, vec3 B) {
@@ -64,6 +64,52 @@ vec3 sub3(vec3 A, vec3 B) {
 
 vec3 vecnorm(vec3 A) {
     return scal3(1 / mag3(A), A);
+}
+
+bool vecsame(vec3 A, vec3 B) {
+    if (A.x == B.x && A.y == B.y && A.z == B.z) {
+        return true;
+    }
+    return false;
+}
+
+vec3 mvmult(mat33 M, vec3 A) {
+    return (vec3) {
+        dot3(M.x, A),
+        dot3(M.y, A),
+        dot3(M.z, A)
+    };
+}
+
+//rotations
+vec3 xRot(vec3 A, float angle) {
+    float rads = 3.1415927 * angle / 180;
+    mat33 rotationMatrix = {
+        (vec3) {1, 0, 0},
+        (vec3) {0, cosf(rads), -sinf(rads)},
+        (vec3) {0, sinf(rads), cos(rads)}
+    };
+    return mvmult(rotationMatrix, A);
+}
+
+vec3 yRot(vec3 A, float angle) {
+    float rads = 3.1415927 * angle / 180;
+    mat33 rotationMatrix = {
+        (vec3) {cosf(rads), 0, sinf(rads)},
+        (vec3) {0, 1, 0},
+        (vec3) {-sinf(rads), 0, cosf(rads)}
+    };
+    return mvmult(rotationMatrix, A);
+}
+
+vec3 zRot(vec3 A, float angle) {
+    float rads = 3.1415927 * angle / 180;
+    mat33 rotationMatrix = {
+        (vec3) {cos(rads), -sin(rads), 0},
+        (vec3) {sin(rads), cos(rads), 0},
+        (vec3) {0, 0, 1}
+    };
+    return mvmult(rotationMatrix, A);
 }
 
 const int SCREEN_WIDTH = 1080;
@@ -202,25 +248,59 @@ void bodyFurthestPoint(body* b) {
     }
     b->furthestPoint = FP;
 }
-//PLEASE CALL THIS AS LITTLE AS POSSIBLE!
+//PLEASE CALL THIS AS LITTLE AS POSSIBLE, AND ONLY BEFORE ANY ROTATION + TRANSLATION IS DONE! my code is inefficient as fuck
 void bodyHollow(body* b) {
-
+    int used = 0;
+    int indices[b->voxels.used];
+    for (int i = 0; i < b->voxels.used; i++) {
+        vec3 ph = b->voxels.pts[i];
+        for (int x = -1; x <= 1; x += 2) {
+            vec3 check = {ph.x + x, ph.y, ph.z};
+            for (int j = 0; j < b->voxels.used; j++) {
+                if (vecsame(b->voxels.pts[j], check)) {
+                    goto nextIndex;
+                }
+            }
+        }
+        for (int y = -1; y <= 1; y += 2) {
+            vec3 check = {ph.x, ph.y + y, ph.z};
+            for (int j = 0; j < b->voxels.used; j++) {
+                if (vecsame(b->voxels.pts[j], check)) {
+                    goto nextIndex;
+                }
+            }
+        }
+        for (int z = -1; z <= 1; z += 2) {
+            vec3 check = {ph.x, ph.y, ph.z + z};
+            for (int j = 0; j < b->voxels.used; j++) {
+                if (vecsame(b->voxels.pts[j], check)) {
+                    goto nextIndex;
+                }
+            }
+        }
+        indices[i] = i;
+        used += 1;
+        nextIndex: ;
+    }
+    for (int i = 0; i < used; i++) {
+        PointsRemove(&b->voxels, indices[i] - i);
+    }
 }
 
 PtrList(body, VScene)
 
 typedef struct Camera {
-    vec3 direction;
-    vec3 yz[2];
+    vec3 basis[3];
+    float focalLength;
     vec3 center;
     float renderDistance;
     VScene* scn;
-    float zoom;
+    float zoom; //standard is 1, multiplied by basis vectors for stuff
 } cam;
 
+
+
 VScene testscene;
-
-
 
 int main(int argc, char* args[]) {
     SDL_Window* window = NULL;
