@@ -237,8 +237,8 @@ typedef struct Body {
     float furthestPoint;
 } body;
 //only call before any points added
-void bodyInit(body B) {
-    PointsInit(&B.voxels);
+void bodyInit(body* B) {
+    PointsInit(B->voxels);
     B.furthestPoint = 0;
 }
 //assumes points are defined
@@ -247,7 +247,9 @@ void bodyAutoCenter(body* b) {
     for (int x = 0; x < b->voxels.used; x++) {
         avg = add3(avg, b->voxels.pts[x]);
     }
-    b->center = scal3(1 / (b->voxels.used + 1), avg);
+    if (b->voxels.used > 0) {\
+        b->center = scal3(1.0f / b->voxels.used, avg);
+    }
 }
 //relativization to center point (like r = R + r* from 5a lol)
 //for a general case
@@ -262,7 +264,33 @@ void bodyFurthestPoint(body* b) {
     }
     b->furthestPoint = FP;
 }
-//PLEASE CALL THIS AS LITTLE AS POSSIBLE, AND ONLY BEFORE ANY ROTATION + TRANSLATION IS DONE! my code is inefficient as fuck
+//call before modifying body through rotation + translation
+bool hasVoxel(body* b, vec3 p) {
+    for (int j = 0; j < b->voxels.used; j++)
+        if (vecsame(b->voxels.pts[j], p)) {
+            return true;
+        }
+    return false;
+}
+
+void bodyHollow(body* b) {
+    vec3 dirs[6] = {{1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1}};
+    Points shell;
+    PointsInit(&shell);
+    for (int i = 0; i < b->voxels.used; i++) {
+        vec3 p = b->voxels.pts[i];
+        for (int d = 0; d < 6; d++) {
+            if (!hasVoxel(b, add3(p, dirs[d]))) {
+                PointsAdd(&shell, p);
+                break;
+            }
+        }
+    }
+    PointsDelete(&b->voxels);
+    b->voxels = shell;
+}
+
+/* OLD VERSION
 void bodyHollow(body* b) {
     int used = 0;
     int indices[b->voxels.used];
@@ -300,6 +328,7 @@ void bodyHollow(body* b) {
         PointsRemove(&b->voxels, indices[i] - i);
     }
 }
+*/
 
 PtrList(body, VScene)
 
