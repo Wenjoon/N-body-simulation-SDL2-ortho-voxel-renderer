@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <string.h>
 
 //barebones linalg library. Will adapt as more functions are needed. Will store vectors in R3 as opposed to R4
 //while camera projection with a single R4 matrix is cool and all, I just like thinking about it as a series of operations in R3
@@ -73,6 +74,14 @@ bool vecsame(vec3 A, vec3 B) {
     return false;
 }
 
+vec3 basechange(vec3 A, vec3 base[3]) {
+    return (vec3) {
+        dot3(A, base[0]),
+        dot3(A, base[1]),
+        dot3(A, base[2])
+    };
+}
+
 vec3 mvmult(mat33 M, vec3 A) {
     return (vec3) {
         dot3(M.x, A),
@@ -112,8 +121,8 @@ vec3 zRot(vec3 A, float angle) {
     return mvmult(rotationMatrix, A);
 }
 
-const int SCREEN_WIDTH = 1080;
-const int SCREEN_HEIGHT = 720;
+const int SCREEN_WIDTH = 1600;
+const int SCREEN_HEIGHT = 800;
 
 #define PtrList(type, name) \
     typedef struct name##List { \
@@ -227,6 +236,11 @@ typedef struct Body {
     vec3 center;
     float furthestPoint;
 } body;
+//only call before any points added
+void bodyInit(body B) {
+    PointsInit(&B.voxels);
+    B.furthestPoint = 0;
+}
 //assumes points are defined
 void bodyAutoCenter(body* b) {
     vec3 avg = {0, 0, 0};
@@ -290,15 +304,69 @@ void bodyHollow(body* b) {
 PtrList(body, VScene)
 
 typedef struct Camera {
-    vec3 basis[3];
-    float focalLength;
+    vec3 basis[3]; //will make an autobasis function later, prob just gonna take 2nd vector as having zero z component as a given.
     vec3 center;
+    int shot[2]; //make these even numbers please!
     float renderDistance;
     VScene* scn;
-    float zoom; //standard is 1, multiplied by basis vectors for stuff
 } cam;
 
+vec3 intbasechange(vec3 A, cam Cam) {
+    vec3 placeholder = basechange(A, Cam.basis);
+    return (vec3) {(int) placeholder.x, (int) placeholder.y, (int) placeholder.z};
+}
 
+void orthocamshot(cam Cam, SDL_Renderer* renderer) {
+    int cell[2] = {(int) ceil(SCREEN_WIDTH / Cam.shot[0]), (int) ceil(SCREEN_HEIGHT / Cam.shot[1])};
+    int screen[Cam.shot[0] * Cam.shot[1]];
+    for (int i = 0; i < Cam.shot[0] * Cam.shot[1]; i++) {
+        screen[i] = 0;
+    }
+    for (int bod = 0; bod < Cam.scn->used; bod ++) {
+        body* B = Cam.scn->pts[bod];
+        vec3 relativeB = basechange(B->center, Cam.basis);
+        if (0 - B->furthestPoint <= B->center.x && B->center.x <= Cam.renderDistance + B->furthestPoint &&
+            (Cam.shot[0] + 1) / (-2) - B->furthestPoint <= B->center.y && B->center.y <= (Cam.shot[0] + 1) / 2 + B->furthestPoint &&
+            (Cam.shot[1] + 1) / (-2) - B->furthestPoint <= B->center.z && B->center.z <= (Cam.shot[1] + 1) / 2 + B->furthestPoint) {
+            for (int i = 0; i < B->voxels.used; i++) {
+                vec3 ph = intbasechange(B->voxels.pts[i], Cam);
+                int x = ph.y - Cam.shot[0] / 2;
+                int y = ph.z - Cam.shot[1] / 2;
+                int color = (int) ((1 - (ph.x / Cam.renderDistance)) * 255);
+                if (0 <= y < Cam.shot[1] && 0 <= x < Cam.shot[0] && screen[y * Cam.shot[x] + x] < color) {
+                    screen[y * Cam.shot[x] + x] = color;
+                }
+            }
+        }
+    }
+    for (int i = 0; i < Cam.shot[0] * Cam.shot[1]; i++) {
+        SDL_Rect square = {(int) (SCREEN_WIDTH * (i % Cam.shot[0]) / Cam.shot[0]), (int) (SCREEN_HEIGHT * (i - (i % Cam.shot[0])) / Cam.shot[1]), cell[0], cell[1]};
+        SDL_SetRenderDrawColor(renderer, screen[i], screen[i], screen[i], 255);
+        SDL_RenderFillRect(renderer, &square);
+    }
+}
+
+//OLD: idea for ray casting: rectangular prism moves forwards (1 unit thick) and checks for intersections only with objects which could have voxels in the space scanned
+/*
+void camdraw(body* B, cam Cam) {
+    for (int i = 0; i < B->voxels.used; i++) {
+        vec3 temp = basechange(temp, Cam.basis);
+        if (1 <= temp.x <= Cam.renderDistance) {
+            int color = (int) (255 * (temp.x / Cam.renderDistance));
+            SDL_SetRenderDrawColor(renderer, color, color, color, 255);
+            SDL_RenderFillRect()
+        }
+    }
+}
+
+void camshot(cam Cam) {
+    for (int bod = 0; bod < Cam.scn->used; bod ++) {
+        body* B = Cam.scn->pts[bod];
+        vec3 relativeB = basechange(B->center, Cam.basis);
+        if ()
+    }
+}
+*/
 
 VScene testscene;
 
