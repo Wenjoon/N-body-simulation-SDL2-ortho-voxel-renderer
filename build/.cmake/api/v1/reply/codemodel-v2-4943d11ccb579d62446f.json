@@ -7,7 +7,7 @@
 				{
 					"directoryIndex" : 0,
 					"id" : "PkgConfig::TTF::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-PkgConfig__TTF-Debug-a21df8ac4595d90e8ae1.json",
+					"jsonFile" : "target-PkgConfig__TTF-Debug-b3342067ebf9f1175e0a.json",
 					"name" : "PkgConfig::TTF",
 					"projectIndex" : 0
 				},
@@ -93,7 +93,7 @@
 				{
 					"directoryIndex" : 0,
 					"id" : "game::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-game-Debug-6eaeb64666d0f13d5bbf.json",
+					"jsonFile" : "target-game-Debug-641328a417f7a05eaea2.json",
 					"name" : "game",
 					"projectIndex" : 0
 				}

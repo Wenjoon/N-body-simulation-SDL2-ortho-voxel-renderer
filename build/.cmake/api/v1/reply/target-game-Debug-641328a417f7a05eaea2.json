@@ -21,7 +21,6 @@
 			"set_property",
 			"_pkg_create_imp_target",
 			"_pkg_recalculate",
-			"_pkg_check_modules_internal",
 			"pkg_check_modules"
 		],
 		"files" : 
@@ -87,34 +86,28 @@
 				"parent" : 8
 			},
 			{
-				"command" : 9,
+				"command" : 8,
 				"file" : 0,
 				"line" : 13,
 				"parent" : 0
 			},
 			{
-				"command" : 8,
-				"file" : 3,
-				"line" : 1166,
-				"parent" : 10
-			},
-			{
 				"command" : 7,
 				"file" : 3,
-				"line" : 1149,
-				"parent" : 11
+				"line" : 1174,
+				"parent" : 10
 			},
 			{
 				"command" : 6,
 				"file" : 3,
 				"line" : 813,
-				"parent" : 12
+				"parent" : 11
 			},
 			{
 				"command" : 5,
 				"file" : 3,
 				"line" : 794,
-				"parent" : 13
+				"parent" : 12
 			}
 		]
 	},
@@ -231,22 +224,22 @@
 				"role" : "libraries"
 			},
 			{
-				"backtrace" : 14,
+				"backtrace" : 13,
 				"fragment" : "C:\\msys64\\ucrt64\\lib\\libSDL2_ttf.dll.a",
 				"role" : "libraries"
 			},
 			{
-				"backtrace" : 14,
+				"backtrace" : 13,
 				"fragment" : "C:\\msys64\\ucrt64\\lib\\libmingw32.a",
 				"role" : "libraries"
 			},
 			{
-				"backtrace" : 14,
+				"backtrace" : 13,
 				"fragment" : "C:\\msys64\\ucrt64\\lib\\libSDL2main.a",
 				"role" : "libraries"
 			},
 			{
-				"backtrace" : 14,
+				"backtrace" : 13,
 				"fragment" : "C:\\msys64\\ucrt64\\lib\\libSDL2.dll.a",
 				"role" : "libraries"
 			},
