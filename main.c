@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
+#include <time.h>
 
 //barebones linalg library. Will adapt as more functions are needed. Will store vectors in R3 as opposed to R4
 //while camera projection with a single R4 matrix is cool and all, I just like thinking about it as a series of operations in R3
@@ -121,8 +122,15 @@ vec3 zRot(vec3 A, float angle) {
     return mvmult(rotationMatrix, A);
 }
 
-const int SCREEN_WIDTH = 1600;
-const int SCREEN_HEIGHT = 800;
+vec3 rotateAround(vec3 v, vec3 axis, float angle) {
+    float rads = 3.1415927 * angle / 180;
+    float c = cosf(rads), s = sinf(rads);
+
+    vec3 result = scal3(c, v);
+    result = add3(result, scal3(s, cross(axis, v)));
+    result = add3(result, scal3(dot3(axis, v) * (1 - c), axis));
+    return result;
+}
 
 #define PtrList(type, name) \
     typedef struct name##List { \
@@ -186,49 +194,11 @@ const int SCREEN_HEIGHT = 800;
         free(L->pts);\
     }\
 
+
+const int SCREEN_WIDTH = 800;
+const int SCREEN_HEIGHT = 800;
+
 List(vec3, Points)
-
-//objects contain a list of points, then a list of faces which are pointers to 3 points. Hopefully this works? ahhh
-/*
-typedef struct face {
-    vec3* a;
-    vec3* b;
-    vec3* c;
-} face;
-
-vec3 faceVec(face f) {
-    return cross(add3(*f.b, scal3(-1, *f.a)), add3(*f.c, scal3(-1, *f.a)));
-}
-
-List(face, Faces)
-
-typedef struct Object {
-    vec3 center;
-    float radius;
-    Points points;
-    Faces faces;
-} obj;
-
-PtrList(obj, Scene)
-
-obj cubeInit(obj* object, vec3 center, float sideLen) {
-    object->center = center;
-    object->radius = sqrtf(2) * sideLen / 2;
-    for (int x = -1; x <= 1; x += 2) {
-        for (int y = -1; y <= 1; y += 2) {
-            for (int z = -1; z <= 1; z += 2) {
-                PointsAdd(&object->points, (vec3) {center.x + x * sideLen / 2, center.y + y * sideLen / 2, center.z + z * sideLen / 2});
-    }}}
-    
-typedef struct Camera {
-    vec3 direction;
-    vec3 center;
-    float distance;
-    Scene* scn;
-    float zoom;
-} cam;
-}
-*/
 
 //voxel system
 typedef struct Body {
@@ -238,8 +208,8 @@ typedef struct Body {
 } body;
 //only call before any points added
 void bodyInit(body* B) {
-    PointsInit(B->voxels);
-    B.furthestPoint = 0;
+    PointsInit(&B->voxels);
+    B->furthestPoint = 0;
 }
 //assumes points are defined
 void bodyAutoCenter(body* b) {
@@ -290,47 +260,62 @@ void bodyHollow(body* b) {
     b->voxels = shell;
 }
 
-/* OLD VERSION
-void bodyHollow(body* b) {
-    int used = 0;
-    int indices[b->voxels.used];
-    for (int i = 0; i < b->voxels.used; i++) {
-        vec3 ph = b->voxels.pts[i];
-        for (int x = -1; x <= 1; x += 2) {
-            vec3 check = {ph.x + x, ph.y, ph.z};
-            for (int j = 0; j < b->voxels.used; j++) {
-                if (vecsame(b->voxels.pts[j], check)) {
-                    goto nextIndex;
-                }
+PtrList(body, VScene)
+
+typedef struct cube {
+    body Body;
+} cube;
+
+void cubeInit(cube* C, vec3 center, float length, VScene* scn) {
+    bodyInit(&C->Body);
+    float half = length / 2.0f;
+    int n = (int)(length / 0.5f); 
+
+    for (int i = 0; i <= n; i++) {
+        for (int j = 0; j <= n; j++) {
+            for (int k = 0; k <= n; k++) {
+                if (i > 0 && i < n && j > 0 && j < n && k > 0 && k < n)
+                    continue;
+                vec3 offset = {i * 0.5f - half, j * 0.5f - half, k * 0.5f - half};
+                PointsAdd(&C->Body.voxels, add3(center, offset));
             }
         }
-        for (int y = -1; y <= 1; y += 2) {
-            vec3 check = {ph.x, ph.y + y, ph.z};
-            for (int j = 0; j < b->voxels.used; j++) {
-                if (vecsame(b->voxels.pts[j], check)) {
-                    goto nextIndex;
+    }  
+    bodyAutoCenter(&C->Body);
+    bodyFurthestPoint(&C->Body);
+    VSceneAdd(scn, &C->Body);
+}
+
+typedef struct sphere {
+    body Body;
+} sphere;
+
+void sphereInit(sphere* S, vec3 center, float radius, VScene* scn) {
+    bodyInit(&S->Body);
+    int r = (int)ceilf(radius);
+
+    for (int x = -r; x <= r; x++)
+        for (int y = -r; y <= r; y++)
+            for (int z = -r; z <= r; z++) {
+                vec3 offset = {x, y, z};
+                float d = mag3(offset);
+                if (d > radius || d <= radius - 1.0f) {
+                    continue;
                 }
+                PointsAdd(&S->Body.voxels, add3(center, offset));
             }
-        }
-        for (int z = -1; z <= 1; z += 2) {
-            vec3 check = {ph.x, ph.y, ph.z + z};
-            for (int j = 0; j < b->voxels.used; j++) {
-                if (vecsame(b->voxels.pts[j], check)) {
-                    goto nextIndex;
-                }
-            }
-        }
-        indices[i] = i;
-        used += 1;
-        nextIndex: ;
-    }
-    for (int i = 0; i < used; i++) {
-        PointsRemove(&b->voxels, indices[i] - i);
+
+    bodyAutoCenter(&S->Body);
+    bodyFurthestPoint(&S->Body);
+    VSceneAdd(scn, &S->Body);
+}
+
+void bodyrotate(body* B, vec3 axis, int angle) {
+    vec3 axi = vecnorm(axis);
+    for (int i = 0; i < B->voxels.used; i++) {
+        B->voxels.pts[i] = add3(rotateAround(sub3(B->voxels.pts[i], B->center), axi, angle), B->center);
     }
 }
-*/
-
-PtrList(body, VScene)
 
 typedef struct Camera {
     vec3 basis[3]; //will make an autobasis function later, prob just gonna take 2nd vector as having zero z component as a given.
@@ -345,61 +330,77 @@ vec3 intbasechange(vec3 A, cam Cam) {
     return (vec3) {(int) placeholder.x, (int) placeholder.y, (int) placeholder.z};
 }
 
+bool bodyinshot(body* B, cam Cam) {
+    vec3 c = basechange(sub3(B->center, Cam.center), Cam.basis);
+    float r = B->furthestPoint;
+    int halfW = Cam.shot[0] / 2, halfH = Cam.shot[1] / 2;
+
+    if (c.x >= -r && 
+        c.x <= Cam.renderDistance + r &&
+        fabsf(c.y) <= halfW + 1 + r &&
+        fabsf(c.z) <= halfH + 1 + r
+        ) {
+                return true;
+    }
+    return false;
+}
+
 void orthocamshot(cam Cam, SDL_Renderer* renderer) {
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+
     int cell[2] = {(int) ceil(SCREEN_WIDTH / Cam.shot[0]), (int) ceil(SCREEN_HEIGHT / Cam.shot[1])};
     int screen[Cam.shot[0] * Cam.shot[1]];
+
     for (int i = 0; i < Cam.shot[0] * Cam.shot[1]; i++) {
         screen[i] = 0;
     }
+
     for (int bod = 0; bod < Cam.scn->used; bod ++) {
         body* B = Cam.scn->pts[bod];
-        vec3 relativeB = basechange(B->center, Cam.basis);
-        if (0 - B->furthestPoint <= B->center.x && B->center.x <= Cam.renderDistance + B->furthestPoint &&
-            (Cam.shot[0] + 1) / (-2) - B->furthestPoint <= B->center.y && B->center.y <= (Cam.shot[0] + 1) / 2 + B->furthestPoint &&
-            (Cam.shot[1] + 1) / (-2) - B->furthestPoint <= B->center.z && B->center.z <= (Cam.shot[1] + 1) / 2 + B->furthestPoint) {
+        vec3 c = basechange(sub3(B->center, Cam.center), Cam.basis);
+        float r = B->furthestPoint;
+        int halfW = Cam.shot[0] / 2, halfH = Cam.shot[1] / 2;
+
+        if (c.x >= -r && c.x <= Cam.renderDistance + r &&
+            fabsf(c.y) <= halfW + 1 + r &&
+            fabsf(c.z) <= halfH + 1 + r) {
             for (int i = 0; i < B->voxels.used; i++) {
-                vec3 ph = intbasechange(B->voxels.pts[i], Cam);
-                int x = ph.y - Cam.shot[0] / 2;
-                int y = ph.z - Cam.shot[1] / 2;
-                int color = (int) ((1 - (ph.x / Cam.renderDistance)) * 255);
-                if (0 <= y < Cam.shot[1] && 0 <= x < Cam.shot[0] && screen[y * Cam.shot[x] + x] < color) {
-                    screen[y * Cam.shot[x] + x] = color;
+                vec3 ph = intbasechange(sub3(B->voxels.pts[i], Cam.center), Cam);
+                if (ph.x < 0 || ph.x > Cam.renderDistance) continue;
+
+                int x = halfW + (int)ph.y;
+                int y = halfH - (int)ph.z;
+                int color = (int)((1 - ph.x / Cam.renderDistance) * 255);
+
+                if (x >= 0 && x < Cam.shot[0] && y >= 0 && y < Cam.shot[1] &&
+                    screen[y * Cam.shot[0] + x] < color) {
+                    screen[y * Cam.shot[0] + x] = color;
                 }
             }
         }
     }
     for (int i = 0; i < Cam.shot[0] * Cam.shot[1]; i++) {
-        SDL_Rect square = {(int) (SCREEN_WIDTH * (i % Cam.shot[0]) / Cam.shot[0]), (int) (SCREEN_HEIGHT * (i - (i % Cam.shot[0])) / Cam.shot[1]), cell[0], cell[1]};
-        SDL_SetRenderDrawColor(renderer, screen[i], screen[i], screen[i], 255);
-        SDL_RenderFillRect(renderer, &square);
-    }
-}
-
-//OLD: idea for ray casting: rectangular prism moves forwards (1 unit thick) and checks for intersections only with objects which could have voxels in the space scanned
-/*
-void camdraw(body* B, cam Cam) {
-    for (int i = 0; i < B->voxels.used; i++) {
-        vec3 temp = basechange(temp, Cam.basis);
-        if (1 <= temp.x <= Cam.renderDistance) {
-            int color = (int) (255 * (temp.x / Cam.renderDistance));
-            SDL_SetRenderDrawColor(renderer, color, color, color, 255);
-            SDL_RenderFillRect()
+        if (screen[i] > 0) {
+            SDL_Rect square = {
+                SCREEN_WIDTH * (i % Cam.shot[0]) / Cam.shot[0],
+                SCREEN_HEIGHT * (i / Cam.shot[0]) / Cam.shot[1],
+                cell[0], cell[1]
+            };
+            SDL_SetRenderDrawColor(renderer, screen[i], screen[i], screen[i], 255);
+            SDL_RenderFillRect(renderer, &square);
         }
     }
 }
 
-void camshot(cam Cam) {
-    for (int bod = 0; bod < Cam.scn->used; bod ++) {
-        body* B = Cam.scn->pts[bod];
-        vec3 relativeB = basechange(B->center, Cam.basis);
-        if ()
-    }
-}
-*/
+//NEW SECTION: N-body simulation
 
-VScene testscene;
 
+//window rendering
 int main(int argc, char* args[]) {
+
+    srand((unsigned int)time(NULL));
+
     SDL_Window* window = NULL;
     SDL_Renderer* renderer = NULL;
     //you need SDL_Init to use any SDL commands! remember this plsssss
@@ -426,16 +427,66 @@ int main(int argc, char* args[]) {
                 SDL_Quit();
                 return 1;
             }
+            //SCENE STUFF HERE!
+            VScene testscene;
+            VSceneInit(&testscene);
+
+            int joshes = 400;
+            cube josh[joshes];
+            vec3 joshangle[joshes];
+            int min = -25;
+            int max = 25;
+            int pmx = 0;
+            int pMx = 1000;
+            for (int i = 0; i < joshes; i++) {
+                joshangle[i] = (vec3) {
+                        (rand() % (max - min + 1)) + min, 
+                        (rand() % (max - min + 1)) + min, 
+                        (rand() % (max - min + 1)) + min
+                    };
+                cubeInit(
+                    &josh[i], 
+                    (vec3) {
+                        (rand() % (pMx - pmx + 1)) + pmx, 
+                        2 * ((rand() % (max - min + 1)) + min), 
+                        2 * ((rand() % (max - min + 1)) + min)
+                    },
+                    (rand() % (25 - 1 + 1)) + 1, 
+                    &testscene
+                );
+                bodyrotate(
+                    &josh[i].Body, 
+                    joshangle[i],
+                    30
+                );
+            }
+
+            cam testcam = {
+                {(vec3) {1, 0, 0}, (vec3) {0, 1, 0}, (vec3) {0, 0, 1}}, 
+                (vec3) {0, 0, 0},
+                {100, 100},
+                100,
+                &testscene
+            };
             
             bool running = true;
             SDL_Event e;
 
-            int size = 50;
-            int speed = 10;
-            SDL_Rect square = {SCREEN_WIDTH / 2 - size/2, SCREEN_HEIGHT/2 - size/2, size, size};
-
+            Uint64 last = SDL_GetPerformanceCounter();
+            float MOVE_SPEED = 60; 
+            float TURN_SPEED = 120;
             //window loop
             while(running) {
+                Uint64 now = SDL_GetPerformanceCounter();
+                float dt = (float)(now - last) / SDL_GetPerformanceFrequency();
+                last = now;
+                if (dt > 0.1f) {
+                    dt = 0.1f;
+                }
+
+                float move = MOVE_SPEED * dt;
+                float rot  = TURN_SPEED * dt;
+
                 while(SDL_PollEvent(&e)) {
                     //close window sequence
                     if(e.type == SDL_QUIT || e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) {
@@ -443,21 +494,51 @@ int main(int argc, char* args[]) {
                     }
 
                 }
-                //uint8 is an unsigned 8 bit integer! sdl thing
+                //uint8 is an unsigned 8 bit integer! sdl thing for later notes
                 const Uint8* keys = SDL_GetKeyboardState(NULL);
                 //allows for multiple key presses.
-                if (keys[SDL_SCANCODE_LEFT])  square.x -= speed;
-                if (keys[SDL_SCANCODE_RIGHT]) square.x += speed;
-                if (keys[SDL_SCANCODE_UP])    square.y -= speed;
-                if (keys[SDL_SCANCODE_DOWN])  square.y += speed;
+                if (keys[SDL_SCANCODE_W]) testcam.center = add3(testcam.center, scal3(move, testcam.basis[0]));
+                if (keys[SDL_SCANCODE_S]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[0]));
+                if (keys[SDL_SCANCODE_D]) testcam.center = add3(testcam.center, scal3(move, testcam.basis[1]));
+                if (keys[SDL_SCANCODE_A]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[1]));
+                if (keys[SDL_SCANCODE_SPACE])  testcam.center = add3(testcam.center, scal3(move, testcam.basis[2]));
+                if (keys[SDL_SCANCODE_LSHIFT]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[2]));
 
-                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-                SDL_RenderClear(renderer);
+                float turn = 0;
+                float pitch = 0;
 
-                SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
-                SDL_RenderFillRect(renderer, &square);
+                if (keys[SDL_SCANCODE_LEFT])  turn += rot;
+                if (keys[SDL_SCANCODE_RIGHT]) turn -= rot;
+                if (keys[SDL_SCANCODE_UP])    pitch += rot;
+                if (keys[SDL_SCANCODE_DOWN])  pitch -= rot;
+
+                for (int i = 0; i < 3; i++)
+                    testcam.basis[i] = zRot(testcam.basis[i], turn);
+
+                vec3 forward = rotateAround(testcam.basis[0], testcam.basis[1], pitch);
+                vec3 up      = rotateAround(testcam.basis[2], testcam.basis[1], pitch);
+
+                // stop before looking straight up or down
+                if (fabsf(forward.z) < 0.99f) {
+                    testcam.basis[0] = forward;
+                    testcam.basis[2] = up;
+                }
+
+                //motion stuff here
+
+                for (int i = 0; i < joshes; i++) {
+                    if (bodyinshot(&josh[i].Body, testcam)) {
+                        bodyrotate(&josh[i].Body, joshangle[joshes - i - 1], 3);
+                    }
+                }
+
+                orthocamshot(testcam, renderer);
 
                 SDL_RenderPresent(renderer);
+            }
+
+            for (int i = 0; i < testscene.used; i++) {
+                PointsDelete(&testscene.pts[i]->voxels);
             }
         }
     }
