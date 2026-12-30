@@ -431,14 +431,16 @@ int main(int argc, char* args[]) {
             VScene testscene;
             VSceneInit(&testscene);
 
-            int joshes = 400;
+            int joshes = 100;
+            int speeds[joshes];
             cube josh[joshes];
             vec3 joshangle[joshes];
-            int min = -25;
-            int max = 25;
-            int pmx = 0;
-            int pMx = 1000;
+            int min = -50;
+            int max = 50;
+            int speedM = 5;
+
             for (int i = 0; i < joshes; i++) {
+                speeds[i] = (rand() % speedM);
                 joshangle[i] = (vec3) {
                         (rand() % (max - min + 1)) + min, 
                         (rand() % (max - min + 1)) + min, 
@@ -447,11 +449,11 @@ int main(int argc, char* args[]) {
                 cubeInit(
                     &josh[i], 
                     (vec3) {
-                        (rand() % (pMx - pmx + 1)) + pmx, 
+                        2 * ((rand() % (max - min + 1)) + min), 
                         2 * ((rand() % (max - min + 1)) + min), 
                         2 * ((rand() % (max - min + 1)) + min)
                     },
-                    (rand() % (25 - 1 + 1)) + 1, 
+                    (rand() % (20 - 1 + 1)) + 1, 
                     &testscene
                 );
                 bodyrotate(
@@ -463,9 +465,9 @@ int main(int argc, char* args[]) {
 
             cam testcam = {
                 {(vec3) {1, 0, 0}, (vec3) {0, 1, 0}, (vec3) {0, 0, 1}}, 
-                (vec3) {0, 0, 0},
-                {100, 100},
-                100,
+                (vec3) {-100, 0, 0},
+                {200, 200},
+                200,
                 &testscene
             };
             
@@ -512,23 +514,27 @@ int main(int argc, char* args[]) {
                 if (keys[SDL_SCANCODE_UP])    pitch += rot;
                 if (keys[SDL_SCANCODE_DOWN])  pitch -= rot;
 
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < 3; i++) {
                     testcam.basis[i] = zRot(testcam.basis[i], turn);
+                }
+                vec3 john = scal3(-1 * testcam.renderDistance / 2, testcam.basis[0]);
+                testcam.center = add3(testcam.center, sub3(zRot(john, turn), john));
 
                 vec3 forward = rotateAround(testcam.basis[0], testcam.basis[1], pitch);
-                vec3 up      = rotateAround(testcam.basis[2], testcam.basis[1], pitch);
+                vec3 up = rotateAround(testcam.basis[2], testcam.basis[1], pitch);
 
                 // stop before looking straight up or down
-                if (fabsf(forward.z) < 0.99f) {
+                if (fabsf(forward.z) < 0.99) {
                     testcam.basis[0] = forward;
                     testcam.basis[2] = up;
+                    testcam.center = add3(testcam.center, sub3(rotateAround(john, testcam.basis[1], pitch), john));
                 }
 
                 //motion stuff here
 
                 for (int i = 0; i < joshes; i++) {
                     if (bodyinshot(&josh[i].Body, testcam)) {
-                        bodyrotate(&josh[i].Body, joshangle[joshes - i - 1], 3);
+                        bodyrotate(&josh[i].Body, joshangle[joshes - i - 1], speeds[i] + 1);
                     }
                 }
 
