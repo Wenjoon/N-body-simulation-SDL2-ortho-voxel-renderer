@@ -6,6 +6,7 @@
 #include <math.h>
 #include <string.h>
 #include <time.h>
+#include <SDL_ttf.h>
 
 //barebones linalg library. Will adapt as more functions are needed. Will store vectors in R3 as opposed to R4
 //while camera projection with a single R4 matrix is cool and all, I just like thinking about it as a series of operations in R3
@@ -195,8 +196,11 @@ vec3 rotateAround(vec3 v, vec3 axis, float angle) {
     }\
 
 
-const int SCREEN_WIDTH = 800;
+const int SCREEN_WIDTH = 1200;
 const int SCREEN_HEIGHT = 800;
+const int PIXEL_SIZE = 2;
+
+#define VIEW_SCALE ((float)SCREEN_WIDTH / PIXEL_SIZE / 800.0f)
 
 List(vec3, Points)
 
@@ -330,7 +334,14 @@ typedef struct Camera {
     int shot[2]; //make these even numbers please!
     float renderDistance;
     VScene* scn;
+    int pixelSize;
 } cam;
+
+void camSetResolution(cam* C, int pixelSize) {
+    C->pixelSize = pixelSize;
+    C->shot[0] = (SCREEN_WIDTH + pixelSize - 1) / pixelSize;    // rounds up
+    C->shot[1] = (SCREEN_HEIGHT + pixelSize - 1) / pixelSize;
+}
 
 vec3 intbasechange(vec3 A, cam Cam) {
     vec3 placeholder = basechange(A, Cam.basis);
@@ -357,8 +368,8 @@ void orthocamshot(cam Cam, SDL_Renderer* renderer) {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
 
-    int cell[2] = {(int) ceil(SCREEN_WIDTH / Cam.shot[0]), (int) ceil(SCREEN_HEIGHT / Cam.shot[1])};
-    int screen[Cam.shot[0] * Cam.shot[1]];
+    int* screen = calloc(Cam.shot[0] * Cam.shot[1], sizeof(int));
+    if (screen == NULL) return; 
 
     for (int i = 0; i < Cam.shot[0] * Cam.shot[1]; i++) {
         screen[i] = 0;
@@ -381,7 +392,7 @@ void orthocamshot(cam Cam, SDL_Renderer* renderer) {
 
                 int x = halfW + (int)ph.y;
                 int y = halfH - (int)ph.z;
-                int color = fmax((int)((1 - ph.x / Cam.renderDistance) * 255), 25);
+                int color = fmax((int)((1 - ph.x / Cam.renderDistance) * 255), 40);
 
                 if (x >= 0 && x < Cam.shot[0] && y >= 0 && y < Cam.shot[1] &&
                     screen[y * Cam.shot[0] + x] < color) {
@@ -393,24 +404,26 @@ void orthocamshot(cam Cam, SDL_Renderer* renderer) {
     for (int i = 0; i < Cam.shot[0] * Cam.shot[1]; i++) {
         if (screen[i] > 0) {
             SDL_Rect square = {
-                SCREEN_WIDTH * (i % Cam.shot[0]) / Cam.shot[0],
-                SCREEN_HEIGHT * (i / Cam.shot[0]) / Cam.shot[1],
-                cell[0], cell[1]
+                (i % Cam.shot[0]) * Cam.pixelSize,
+                (i / Cam.shot[0]) * Cam.pixelSize,
+                Cam.pixelSize, Cam.pixelSize
             };
-            SDL_SetRenderDrawColor(renderer, screen[i], screen[i], 0, 255);
+            SDL_SetRenderDrawColor(renderer, screen[i], screen[i], screen[i], 255);
             SDL_RenderFillRect(renderer, &square);
         }
     }
+    free(screen);
 }
 
 //NEW SECTION: N-body simulation, defaulting to kg & meters
-const float G = 6.67430e-11f;
+float G = 1.0f; //galaxy scale
+const float BASE_STEP = 0.5f;   // simulated time per frame
 
 typedef struct pointmass {
-    body* Body;
-    vec3 v;
-    vec3 a;
-    float m;
+    body* Body;  
+    vec3 pos, v, a; 
+    float m; 
+    vec3 pos0, v0; 
 } ptmass;
 
 List(ptmass, nbody)
@@ -423,85 +436,98 @@ typedef struct nbodysim {
     float visualUpscale;
 } nsim;
 
-void solarInit(vec3 pos, vec3 v, float m, nsim* Nsim) {
-    float radius = fmaxf(2.0f, Nsim->visualUpscale * cbrtf(m / 5.97e24f));
+float randf(float lo, float hi) {
+    return lo + (hi - lo) * rand() / (float)RAND_MAX;
+}
+
+void starInit(vec3 pos, vec3 v, float m, float radius, nsim* Nsim) {
     sphere* S = malloc(sizeof(sphere));
-    sphereInit(S, scal3(Nsim->rscale, pos), radius, Nsim->scn);
-    ptmass P = { &S->Body, pos, v, {0, 0, 0}, m };
+    sphereInit(S, pos, radius, Nsim->scn);
+    ptmass P = { &S->Body, pos, v, {0, 0, 0}, m, pos, v };
     nbodyAdd(Nsim->bodies, P);
 }
 
-float dist(vec3 a, vec3 b) {
-    return mag3(sub3(a, b));
-}
-//force felt at pos from P
-vec3 gforce(vec3 pos, ptmass P) {
-    return scal3((G * P.m) / powf(dist(pos, P.Body->center), 2), vecnorm(sub3(P.Body->center, pos)))
-}
+void galaxyInit(int count, nsim* Nsim) {
+    const float coreMass = 1000.0f;
+    G = VIEW_SCALE * VIEW_SCALE * VIEW_SCALE;   // same orbit times at any size
+    starInit((vec3){0, 0, 0}, (vec3){0, 0, 0}, coreMass, 6 * VIEW_SCALE, Nsim);
 
-/*
-void posUpdate(nsim* Nsim) {
-    ptmass* p = Nsim->bodies->pts;
-    float r = Nsim->rscale;
-    float t = Nsim->tscale;
-    for (int i = 0; i < Nsim->bodies->used; i++) {
-        vec3 ai = Nsim->bodies->pts[i].a;
-        vec3 vi = Nsim->bodies->pts[i].v;
-        vec3 posi = Nsim->bodies->pts[i].Body->center;
+    vec3 momentum = {0, 0, 0};
+    for (int i = 0; i < count; i++) {
+        float u = randf(0, 1);
+        float r = (80 + 150 * u) * VIEW_SCALE;
+        float angle = (i % 2) * 3.1415927f + 4 * u + randf(-0.5f, 0.5f);
+        float m = randf(0.5f, 1.5f);
 
-        vec3* a = &Nsim->bodies->pts[i].a;
-        vec3* vi = &Nsim->bodies->pts[i].v;
-        vec3* posi = &Nsim->bodies->pts[i].Body->center;
+        float speed = sqrtf(G * (coreMass + count * u) / r);
+        vec3 pos = {r * cosf(angle), r * sinf(angle), randf(-5, 5) * VIEW_SCALE};
+        vec3 v = {speed * sinf(angle), -speed * cosf(angle), 0};
 
-        *a = (vec3) {0, 0, 0};
-        *v = (vec3) {0, 0, 0};
-
-        //force sum:
-        for (int q = 0; q < Nsim->bodies->used; q++) {
-            if (q == i) continue;
-            *a = add3(*a, gforce(*posi, Nsim->bodies->pts[q]))
-        }
-        *a = scal3(1 / Nsim->bodies->pts->m, *a);
-
-        //velocity & position update:
-        *v = add3(*v, scal3(t, ai));
-        *posi = add3(*posi, scal3(t, vi));
+        momentum = add3(momentum, scal3(m, v));
+        starInit(pos, v, m, 1.0f, Nsim);
     }
+    // cancel the overall drift
+    ptmass* core = &Nsim->bodies->pts[0];
+    core->v = core->v0 = scal3(-1 / coreMass, momentum);
 }
-*/
+
+vec3 gforce(vec3 pos, ptmass P) {
+    vec3 d = sub3(P.pos, pos);
+    float soft = 5.0f * VIEW_SCALE;
+    float r2 = dot3(d, d) + soft * soft;
+    return scal3(G * P.m / (r2 * sqrtf(r2)), d);
+}
+
+vec3 toScreen(vec3 pos) {
+    return pos;
+}
 
 void posUpdate(nsim* Nsim) {
     ptmass* p = Nsim->bodies->pts;
     int n = Nsim->bodies->used;
 
-    for (int i = 0; i < n; i++) {
-        p[i].a = (vec3){0, 0, 0};
-        for (int q = 0; q < n; q++) {
-            if (q != i) {
-                p[i].a = add3(p[i].a, gforce(p[i].pos, p[q]));
-            }
+    int steps = (int)ceilf(Nsim->tscale / BASE_STEP);
+    float dt = Nsim->tscale / steps;
+
+    for (int s = 0; s < steps; s++) {
+        for (int i = 0; i < n; i++) {
+            p[i].a = (vec3){0, 0, 0};
+            for (int q = 0; q < n; q++)
+                if (q != i) p[i].a = add3(p[i].a, gforce(p[i].pos, p[q]));
+        }
+        for (int i = 0; i < n; i++) {
+            p[i].v = add3(p[i].v, scal3(dt, p[i].a));
+            p[i].pos = add3(p[i].pos, scal3(dt, p[i].v));
         }
     }
+
     for (int i = 0; i < n; i++) {
-        p[i].v = add3(p[i].v, scal3(Nsim->tscale, p[i].a));
-        p[i].pos = add3(p[i].pos, scal3(Nsim->tscale, p[i].v));
-        vec3 target = scal3(Nsim->rscale, p[i].pos);
+        vec3 target = toScreen(p[i].pos);
         bodytranslate(p[i].Body, sub3(target, p[i].Body->center));
     }
 }
 
-vec3 weightedavgpos(vec3 A, float M1, vec3 B, float M2) {
-    return scal3(1 / (M1 + M2), add3(scal3(M1, A), scal3(M2, B)));
+void simReset(nsim* Nsim) {
+    for (int i = 0; i < Nsim->bodies->used; i++) {
+        ptmass* p = &Nsim->bodies->pts[i];
+        p->pos = p->pos0;
+        p->v = p->v0;
+        vec3 target = toScreen(p->pos);
+        bodytranslate(p->Body, sub3(target, p->Body->center));
+    }
+    Nsim->tscale = BASE_STEP;
 }
 
-vec3 wtdAvgPtMassList(nbody* set) {
-    vec3 r = {0, 0, 0}
-    float m = 0
-    for (int i = 0; i < set->used; i++) {
-        r = weightedavgpos(set->pts[i].body->center, set->pts[i].m, r, m);
-        m = m + set->pts[i].m;
+void galaxyRegen(int count, nsim* Nsim) {
+    for (int i = 0; i < Nsim->bodies->used; i++) {
+        PointsDelete(&Nsim->bodies->pts[i].Body->voxels);
+        free(Nsim->bodies->pts[i].Body);
     }
-    return r;
+    Nsim->bodies->used = 0;   // empty both lists, keeping their memory
+    Nsim->scn->used = 0;
+
+    Nsim->tscale = BASE_STEP;
+    galaxyInit(count, Nsim);
 }
 
 //window rendering
@@ -539,26 +565,54 @@ int main(int argc, char* args[]) {
             VScene testscene;
             VSceneInit(&testscene);
 
-            int Nbodies = 3;
-            float masses[Nbodies];
-            float radii[Nbodies];
-            vec3 initialR[Nbodies];
+            nbody bodies;
+            nbodyInit(&bodies);
 
-
+            nsim sim = { &bodies, &testscene, 1.0f, BASE_STEP, 1.0f };
+            int stars = 500;
+            galaxyInit(stars, &sim);
 
             cam testcam = {
-                {(vec3) {1, 0, 0}, (vec3) {0, 1, 0}, (vec3) {0, 0, 1}}, 
-                (vec3) {-100, 0, 0},
-                {200, 200},
-                200,
+                { {0.5f, 0, -0.866f}, {0, -1, 0}, {0.866f, 0, 0.5f} },
+                {-200 * VIEW_SCALE, 0, 346.4f * VIEW_SCALE},
+                {0, 0},              // set by camSetResolution
+                800 * VIEW_SCALE,
                 &testscene
             };
+            camSetResolution(&testcam, PIXEL_SIZE);
+            camSetResolution(&testcam, PIXEL_SIZE);
+
+            camSetResolution(&testcam, 2);
             
+            cam startcam = testcam;
+            
+            if (TTF_Init() < 0) printf("ttf: %s\n", TTF_GetError());
+            TTF_Font* font = TTF_OpenFont("C:/Windows/Fonts/arial.ttf", 20);
+            SDL_Texture* help = NULL;
+            SDL_Rect helpRect = {10, 0, 0, 0};
+            bool showHelp = true;
+
+            if (font != NULL) {
+                SDL_Surface* s = TTF_RenderUTF8_Blended(font,
+                    "WASD move | Space/LShift up/down | Arrows look | +/- zoom | "
+                    "1 slower  2 faster  3 reset | R new galaxy | H help | Esc quit",
+                    (SDL_Color){200, 200, 200, 255});
+                if (s != NULL) {
+                    help = SDL_CreateTextureFromSurface(renderer, s);
+                    helpRect.w = s->w;
+                    helpRect.h = s->h;
+                    helpRect.y = SCREEN_HEIGHT - s->h - 10;
+                    SDL_FreeSurface(s);
+                }
+            } else {
+                printf("font: %s\n", TTF_GetError());
+            }
+
             bool running = true;
             SDL_Event e;
 
             Uint64 last = SDL_GetPerformanceCounter();
-            float MOVE_SPEED = 60; 
+            float MOVE_SPEED = 60 * VIEW_SCALE;
             float TURN_SPEED = 120;
             //window loop
             while(running) {
@@ -577,7 +631,25 @@ int main(int argc, char* args[]) {
                     if(e.type == SDL_QUIT || e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) {
                         running = false;
                     }
+                    if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+                        SDL_Keycode k = e.key.keysym.sym;
+                        if ((k == SDLK_EQUALS || k == SDLK_PLUS || k == SDLK_KP_PLUS) && testcam.pixelSize < 16)
+                            camSetResolution(&testcam, testcam.pixelSize * 2);   // zoom in
+                        if ((k == SDLK_MINUS || k == SDLK_KP_MINUS) && testcam.pixelSize > 1)
+                            camSetResolution(&testcam, testcam.pixelSize / 2);   // zoom out
+                    }
+                    if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+                        SDL_Keycode k = e.key.keysym.sym;
 
+                    if (k == SDLK_1) sim.tscale *= 0.5f;
+                    if (k == SDLK_2) sim.tscale = fminf(sim.tscale * 2, BASE_STEP * 16);
+                    if (k == SDLK_3) sim.tscale = BASE_STEP; 
+                    if (k == SDLK_h) showHelp = !showHelp;
+                    if (k == SDLK_r) {
+                        galaxyRegen(stars, &sim);
+                        testcam = startcam;
+                    }
+                    }
                 }
                 //uint8 is an unsigned 8 bit integer! sdl thing for later notes
                 const Uint8* keys = SDL_GetKeyboardState(NULL);
@@ -592,199 +664,47 @@ int main(int argc, char* args[]) {
                 float turn = 0;
                 float pitch = 0;
 
-                if (keys[SDL_SCANCODE_LEFT])  turn += rot;
-                if (keys[SDL_SCANCODE_RIGHT]) turn -= rot;
-                if (keys[SDL_SCANCODE_UP])    pitch += rot;
-                if (keys[SDL_SCANCODE_DOWN])  pitch -= rot;
+                if (keys[SDL_SCANCODE_LEFT])  turn -= rot;
+                if (keys[SDL_SCANCODE_RIGHT]) turn += rot;
+                if (keys[SDL_SCANCODE_UP])    pitch -= rot;
+                if (keys[SDL_SCANCODE_DOWN])  pitch += rot;
 
-                for (int i = 0; i < 3; i++) {
+                float h = testcam.renderDistance / 2;
+                vec3 oldForward = testcam.basis[0];
+
+                for (int i = 0; i < 3; i++)
                     testcam.basis[i] = zRot(testcam.basis[i], turn);
-                }
-                vec3 john = scal3(-1 * testcam.renderDistance / 2, testcam.basis[0]);
-                testcam.center = add3(testcam.center, sub3(zRot(john, turn), john));
 
                 vec3 forward = rotateAround(testcam.basis[0], testcam.basis[1], pitch);
-                vec3 up = rotateAround(testcam.basis[2], testcam.basis[1], pitch);
-
-                // stop before looking straight up or down
-                if (fabsf(forward.z) < 0.99) {
+                vec3 up      = rotateAround(testcam.basis[2], testcam.basis[1], pitch);
+                if (fabsf(forward.z) < 0.99f) {
                     testcam.basis[0] = forward;
                     testcam.basis[2] = up;
-                    testcam.center = add3(testcam.center, sub3(rotateAround(john, testcam.basis[1], pitch), john));
                 }
 
-                //motion stuff here
+                // keep the point h units ahead fixed
+                testcam.center = add3(testcam.center, scal3(h, sub3(oldForward, testcam.basis[0])));
 
                 
 
-                orthocamshot(testcam, renderer);
-
-                SDL_RenderPresent(renderer);
-            }
-
-            for (int i = 0; i < testscene.used; i++) {
-                PointsDelete(&testscene.pts[i]->voxels);
-            }
-        }
-    }
-    SDL_DestroyRenderer(renderer);
-    //releases memory
-    SDL_DestroyWindow(window);
-    //ends program
-    SDL_Quit();
-    return 0;
-}
-
-/* TEST STUFF DO NOT EDIT!
-int main(int argc, char* args[]) {
-
-    srand((unsigned int)time(NULL));
-
-    SDL_Window* window = NULL;
-    SDL_Renderer* renderer = NULL;
-    //you need SDL_Init to use any SDL commands! remember this plsssss
-    if (SDL_Init(SDL_INIT_VIDEO) < 0) {
-        //SDL_GetError() returns -1 if there is an error
-        printf("didn't work bro, here's why:%s\n", SDL_GetError());
-        SDL_Quit();
-        return 1;
-    }
-    else {
-        window = SDL_CreateWindow("SDL Test", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, SCREEN_WIDTH, SCREEN_HEIGHT, SDL_WINDOW_SHOWN);
-
-        if(window == NULL) {
-            printf("window not work, here why %s\n", SDL_GetError());
-            SDL_Quit();
-            return 1;
-        }
-        else {
-            //renderer checks for graphics card and stuff idk, this runs on GPU so better!
-            renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-            if(renderer == NULL) {
-                printf("renderer null bro here why: %s\n", SDL_GetError());
-                SDL_DestroyWindow(window);
-                SDL_Quit();
-                return 1;
-            }
-            //SCENE STUFF HERE!
-            VScene testscene;
-            VSceneInit(&testscene);
-
-            int joshes = 200;
-            int speeds[joshes];
-            cube josh[joshes];
-            vec3 joshangle[joshes];
-            int min = -100;
-            int max = 100;
-            int speedM = 5;
-
-            for (int i = 0; i < joshes; i++) {
-                speeds[i] = (rand() % speedM);
-                joshangle[i] = (vec3) {
-                        (rand() % (max - min + 1)) + min, 
-                        (rand() % (max - min + 1)) + min, 
-                        (rand() % (max - min + 1)) + min
-                    };
-                cubeInit(
-                    &josh[i], 
-                    (vec3) {
-                        2 * ((rand() % (max - min + 1)) + min), 
-                        2 * ((rand() % (max - min + 1)) + min), 
-                        2 * ((rand() % (max - min + 1)) + min)
-                    },
-                    (rand() % (25 - 1 + 1)) + 1, 
-                    &testscene
-                );
-                bodyrotate(
-                    &josh[i].Body, 
-                    joshangle[i],
-                    30
-                );
-            }
-
-            cam testcam = {
-                {(vec3) {1, 0, 0}, (vec3) {0, 1, 0}, (vec3) {0, 0, 1}}, 
-                (vec3) {-100, 0, 0},
-                {200, 200},
-                200,
-                &testscene
-            };
-            
-            bool running = true;
-            SDL_Event e;
-
-            Uint64 last = SDL_GetPerformanceCounter();
-            float MOVE_SPEED = 60; 
-            float TURN_SPEED = 120;
-            //window loop
-            while(running) {
-                Uint64 now = SDL_GetPerformanceCounter();
-                float dt = (float)(now - last) / SDL_GetPerformanceFrequency();
-                last = now;
-                if (dt > 0.1f) {
-                    dt = 0.1f;
-                }
-
-                float move = MOVE_SPEED * dt;
-                float rot  = TURN_SPEED * dt;
-
-                while(SDL_PollEvent(&e)) {
-                    //close window sequence
-                    if(e.type == SDL_QUIT || e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) {
-                        running = false;
-                    }
-
-                }
-                //uint8 is an unsigned 8 bit integer! sdl thing for later notes
-                const Uint8* keys = SDL_GetKeyboardState(NULL);
-                //allows for multiple key presses.
-                if (keys[SDL_SCANCODE_W]) testcam.center = add3(testcam.center, scal3(move, testcam.basis[0]));
-                if (keys[SDL_SCANCODE_S]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[0]));
-                if (keys[SDL_SCANCODE_D]) testcam.center = add3(testcam.center, scal3(move, testcam.basis[1]));
-                if (keys[SDL_SCANCODE_A]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[1]));
-                if (keys[SDL_SCANCODE_SPACE])  testcam.center = add3(testcam.center, scal3(move, testcam.basis[2]));
-                if (keys[SDL_SCANCODE_LSHIFT]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[2]));
-
-                float turn = 0;
-                float pitch = 0;
-
-                if (keys[SDL_SCANCODE_LEFT])  turn += rot;
-                if (keys[SDL_SCANCODE_RIGHT]) turn -= rot;
-                if (keys[SDL_SCANCODE_UP])    pitch += rot;
-                if (keys[SDL_SCANCODE_DOWN])  pitch -= rot;
-
-                for (int i = 0; i < 3; i++) {
-                    testcam.basis[i] = zRot(testcam.basis[i], turn);
-                }
-                vec3 john = scal3(-1 * testcam.renderDistance / 2, testcam.basis[0]);
-                testcam.center = add3(testcam.center, sub3(zRot(john, turn), john));
-
-                vec3 forward = rotateAround(testcam.basis[0], testcam.basis[1], pitch);
-                vec3 up = rotateAround(testcam.basis[2], testcam.basis[1], pitch);
-
-                // stop before looking straight up or down
-                if (fabsf(forward.z) < 0.99) {
-                    testcam.basis[0] = forward;
-                    testcam.basis[2] = up;
-                    testcam.center = add3(testcam.center, sub3(rotateAround(john, testcam.basis[1], pitch), john));
-                }
-
                 //motion stuff here
-
-                for (int i = 0; i < joshes; i++) {
-                    if (bodyinshot(&josh[i].Body, testcam)) {
-                        bodyrotate(&josh[i].Body, joshangle[joshes - i - 1], speeds[i] + 1);
-                    }
-                }
+                posUpdate(&sim);
+                
 
                 orthocamshot(testcam, renderer);
-
+                if (showHelp && help != NULL) SDL_RenderCopy(renderer, help, NULL, &helpRect);
                 SDL_RenderPresent(renderer);
             }
 
             for (int i = 0; i < testscene.used; i++) {
                 PointsDelete(&testscene.pts[i]->voxels);
             }
+            for (int i = 0; i < bodies.used; i++) free(bodies.pts[i].Body);
+            nbodyDelete(&bodies);
+            VSceneDelete(&testscene);
+            if (help) SDL_DestroyTexture(help);
+            if (font) TTF_CloseFont(font);
+            TTF_Quit();
         }
     }
     SDL_DestroyRenderer(renderer);
@@ -794,4 +714,3 @@ int main(int argc, char* args[]) {
     SDL_Quit();
     return 0;
 }
-*/

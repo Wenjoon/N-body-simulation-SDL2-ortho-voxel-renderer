@@ -1,7 +1,7 @@
 [
 {
   "directory": "C:/Users/hugok/Desktop/SDL2/build",
-  "command": "C:\\msys64\\ucrt64\\bin\\gcc.exe -isystem C:/msys64/ucrt64/include/SDL2 -g -o CMakeFiles\\game.dir\\main.c.obj -c C:\\Users\\hugok\\Desktop\\SDL2\\main.c",
+  "command": "C:\\msys64\\ucrt64\\bin\\gcc.exe -isystem C:/msys64/ucrt64/include/SDL2 -isystem C:/msys64/ucrt64/bin/../include/SDL2 -isystem C:/msys64/ucrt64/bin/../include/freetype2 -isystem C:/msys64/ucrt64/bin/../include/libpng16 -isystem C:/msys64/ucrt64/bin/../include/harfbuzz -isystem C:/msys64/ucrt64/bin/../include/glib-2.0 -isystem C:/msys64/ucrt64/bin/../lib/glib-2.0/include -g -Dmain=SDL_main -o CMakeFiles\\game.dir\\main.c.obj -c C:\\Users\\hugok\\Desktop\\SDL2\\main.c",
   "file": "C:/Users/hugok/Desktop/SDL2/main.c",
   "output": "C:/Users/hugok/Desktop/SDL2/build/CMakeFiles/game.dir/main.c.obj"
 }

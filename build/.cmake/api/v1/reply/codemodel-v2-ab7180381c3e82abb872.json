@@ -6,6 +6,13 @@
 			[
 				{
 					"directoryIndex" : 0,
+					"id" : "PkgConfig::TTF::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-PkgConfig__TTF-Debug-a21df8ac4595d90e8ae1.json",
+					"name" : "PkgConfig::TTF",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
 					"id" : "SDL2::SDL2::@6890427a1f51a3e7e1df",
 					"jsonFile" : "target-SDL2__SDL2-Debug-9db04f2aa58a7c09b60d.json",
 					"name" : "SDL2::SDL2",
@@ -41,7 +48,8 @@
 						0,
 						1,
 						2,
-						3
+						3,
+						4
 					],
 					"build" : ".",
 					"jsonFile" : "directory-.-Debug-f6f22219c74102c3da70.json",
@@ -66,7 +74,8 @@
 						0,
 						1,
 						2,
-						3
+						3,
+						4
 					],
 					"directoryIndexes" : 
 					[
@@ -84,7 +93,7 @@
 				{
 					"directoryIndex" : 0,
 					"id" : "game::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-game-Debug-d65c16b0a9351c313fe0.json",
+					"jsonFile" : "target-game-Debug-6eaeb64666d0f13d5bbf.json",
 					"name" : "game",
 					"projectIndex" : 0
 				}

@@ -8,3 +8,7 @@ if(TARGET SDL2::SDL2main)
   target_link_libraries(game PRIVATE SDL2::SDL2main)
 endif()
 target_link_libraries(game PRIVATE SDL2::SDL2)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(TTF REQUIRED IMPORTED_TARGET SDL2_ttf)
+target_link_libraries(game PRIVATE PkgConfig::TTF)
