@@ -21,7 +21,6 @@ typedef struct Vector3{
     float y;
     float z;
 } vec3;
-
 //row matrix
 typedef struct Matrix33{
     vec3 x;
@@ -195,12 +194,7 @@ vec3 rotateAround(vec3 v, vec3 axis, float angle) {
         free(L->pts);\
     }\
 
-
-const int SCREEN_WIDTH = 1200;
-const int SCREEN_HEIGHT = 800;
-const int PIXEL_SIZE = 2;
-
-#define VIEW_SCALE ((float)SCREEN_WIDTH / PIXEL_SIZE / 800.0f)
+//start actualy code for graphics
 
 List(vec3, Points)
 
@@ -337,6 +331,12 @@ typedef struct Camera {
     int pixelSize;
 } cam;
 
+const int SCREEN_WIDTH = 1200;
+const int SCREEN_HEIGHT = 800;
+const int PIXEL_SIZE = 2;
+
+#define VIEW_SCALE ((float)SCREEN_WIDTH / PIXEL_SIZE / 800.0f)
+
 void camSetResolution(cam* C, int pixelSize) {
     C->pixelSize = pixelSize;
     C->shot[0] = (SCREEN_WIDTH + pixelSize - 1) / pixelSize;    // rounds up
@@ -416,8 +416,8 @@ void orthocamshot(cam Cam, SDL_Renderer* renderer) {
 }
 
 //NEW SECTION: N-body simulation, defaulting to kg & meters
-float G = 1.0f; //galaxy scale
-const float BASE_STEP = 0.5f;   // simulated time per frame
+float G = 1; //galaxy scale
+const float BASE_STEP = 0.5;   // simulated time per frame
 
 typedef struct pointmass {
     body* Body;  
@@ -436,8 +436,8 @@ typedef struct nbodysim {
     float visualUpscale;
 } nsim;
 
-float randf(float lo, float hi) {
-    return lo + (hi - lo) * rand() / (float)RAND_MAX;
+float randf(float L, float H) {
+    return L + (H - L) * rand() / (float)RAND_MAX;
 }
 
 void starInit(vec3 pos, vec3 v, float m, float radius, nsim* Nsim) {
@@ -507,17 +507,6 @@ void posUpdate(nsim* Nsim) {
     }
 }
 
-void simReset(nsim* Nsim) {
-    for (int i = 0; i < Nsim->bodies->used; i++) {
-        ptmass* p = &Nsim->bodies->pts[i];
-        p->pos = p->pos0;
-        p->v = p->v0;
-        vec3 target = toScreen(p->pos);
-        bodytranslate(p->Body, sub3(target, p->Body->center));
-    }
-    Nsim->tscale = BASE_STEP;
-}
-
 void galaxyRegen(int count, nsim* Nsim) {
     for (int i = 0; i < Nsim->bodies->used; i++) {
         PointsDelete(&Nsim->bodies->pts[i].Body->voxels);
@@ -568,7 +557,7 @@ int main(int argc, char* args[]) {
             nbody bodies;
             nbodyInit(&bodies);
 
-            nsim sim = { &bodies, &testscene, 1.0f, BASE_STEP, 1.0f };
+            nsim sim = { &bodies, &testscene, 1.0f, BASE_STEP, 1};
             int stars = 500;
             galaxyInit(stars, &sim);
 
