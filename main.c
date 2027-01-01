@@ -424,7 +424,6 @@ typedef struct pointmass {
     body* Body;  
     vec3 pos, v, a; 
     float m; 
-    vec3 pos0, v0; 
 } ptmass;
 
 List(ptmass, nbody)
@@ -434,6 +433,7 @@ typedef struct nbodysim {
     VScene* scn;
     float tscale;
     float visualUpscale;
+    float mass;
 } nsim;
 
 float randf(float L, float H) {
@@ -443,7 +443,7 @@ float randf(float L, float H) {
 void starInit(vec3 pos, vec3 v, float m, float radius, nsim* Nsim) {
     sphere* S = malloc(sizeof(sphere));
     sphereInit(S, pos, radius, Nsim->scn);
-    ptmass P = { &S->Body, pos, v, {0, 0, 0}, m, pos, v };
+    ptmass P = { &S->Body, pos, v, {0, 0, 0}, m};
     nbodyAdd(Nsim->bodies, P);
 }
 
@@ -459,34 +459,42 @@ float kroupaMass(void) {
     return m;
 } 
 
-void galaxyInit(int count, nsim* Nsim) {
+void galaxyInit(int count, nsim* Nsim, float radius, float mass, vec3 center) {
     G = VIEW_SCALE * VIEW_SCALE * VIEW_SCALE;   // same orbit times at any size
-    const float coreMass = 19 * count;
-    starInit((vec3){0, 0, 0}, (vec3){0, 0, 0}, coreMass, 6 * VIEW_SCALE, Nsim);
+    Nsim->mass += mass;
 
+    float coreMass = 0.90 * mass;
+    float starmassadjust = 0.1 * mass / count;
+    starInit(center, (vec3){0, 0, 0}, coreMass, 6 * VIEW_SCALE, Nsim);
     vec3 momentum = {0, 0, 0};
+    float radiusAdjust = 0.8f;
 
     for (int i = 0; i < count; i++) {
         float u = randf(0, 1);
-        float r = (15 + 400 * u) * VIEW_SCALE;
+        float r = (10 + 300 * u) * VIEW_SCALE;
         float angle = randf(0, 2 * 3.1415927f);
-        float m = kroupaMass() / 0.456; //0.456 is the average mass of the kroupaMass function, so dividing to make avg mass 1
+        float m = starmassadjust * kroupaMass() / 0.456; //0.456 is the average mass of the kroupaMass function, so dividing to make avg mass 1
 
-        float speed = sqrtf(G * (coreMass + count * u) / r);
-        vec3 pos = {r * cosf(angle), r * sinf(angle), randf(-20, 20) * VIEW_SCALE};
+        float speed = sqrtf(G * (coreMass + 0.1 * mass * u) / r);
+        vec3 pos = {r * cosf(angle) + center.x, r * sinf(angle) + center.y, randf(-15 * (1 - u), 15 * (1 - u)) * VIEW_SCALE + center.z};
         vec3 v = {speed * sinf(angle), -speed * cosf(angle), 0};
 
         momentum = add3(momentum, scal3(m, v));
-        starInit(pos, v, m, 1.0f, Nsim);
+
+        if (m <= starmassadjust / 0.456) {
+            starInit(pos, v, m, radiusAdjust * powf(m, 0.8), Nsim);
+        }
+        else {
+            starInit(pos, v, m, radiusAdjust * powf(m, 0.57), Nsim);
+        }
     }
     // cancel the overall drift
     ptmass* core = &Nsim->bodies->pts[0];
-    core->v = core->v0 = scal3(-1 / coreMass, momentum);
 }
 
 vec3 gforce(vec3 pos, ptmass P) {
     vec3 d = sub3(P.pos, pos);
-    float soft = 1 * VIEW_SCALE;
+    float soft = 10 * VIEW_SCALE;
     float r2 = dot3(d, d) + soft * soft;
     return scal3(G * P.m / (r2 * sqrtf(r2)), d);
 }
@@ -524,8 +532,7 @@ void galaxyRegen(int count, nsim* Nsim) {
     Nsim->bodies->used = 0;   // empty both lists, keeping their memory
     Nsim->scn->used = 0;
 
-    Nsim->tscale = BASE_STEP;
-    galaxyInit(count, Nsim);
+    galaxyInit(count, Nsim, 300, 10000, (vec3) {0, 0, 0});
 }
 
 typedef struct {
@@ -535,7 +542,7 @@ typedef struct {
 } color;
 
 color starcolor(float mass) {
-    if (mass < 0.45) return (color) {255, 194, 128}; // Meaningfully
+    if (mass < 0.45) return (color) {255, 194, 128}; // Meaningfully - Professor Michael Bottom
     if (0.45 <= mass && mass < 0.8) return (color) {255, 222, 188}; //Kissed
     if (0.8 <= mass && mass < 1.04) return (color) {255, 240, 232}; //Get
     if (1.04 <= mass && mass < 1.4) return (color) {255, 249, 255}; //Feminism
@@ -582,7 +589,7 @@ void starorthocamshot(cam Cam, nsim Sim, SDL_Renderer* renderer) {
     }
     for (int i = 0; i < Cam.shot[0] * Cam.shot[1]; i++) {
         if (screen[i] > 0) {
-            color starC = starcolor(starmasses[i] * 0.456f);
+            color starC = starcolor(starmasses[i] / (0.1f * Sim.mass / Sim.bodies->used) * 0.456f);
             float b = screen[i];
             SDL_Rect square = {
                 (i % Cam.shot[0]) * Cam.pixelSize,
@@ -635,9 +642,22 @@ int main(int argc, char* args[]) {
             nbody bodies;
             nbodyInit(&bodies);
 
-            nsim sim = { &bodies, &testscene, 0.125 * BASE_STEP, 1};
-            int stars = 3000;
-            galaxyInit(stars, &sim);
+            nsim sim = {&bodies, &testscene, 0.125 * BASE_STEP, 1, 0};
+            int stars = 1500;
+            galaxyInit(stars, &sim, 100, 5000, (vec3) {100, 100, 200});
+            for (int i = 0; i < stars; i++) {
+                sim.bodies->pts[i].pos = add3(
+                    xRot(
+                        sub3(
+                            sim.bodies->pts[i].pos, 
+                            (vec3) {100, 100, 200}
+                        ),
+                        -30), 
+                    (vec3) {100, 100, 200}
+                );
+                sim.bodies->pts[i].v = (vec3) {-0.01, -0.02, -0.02};
+            }
+            galaxyInit(stars, &sim, 100, 5000, (vec3) {0, -100, 0});
 
             cam testcam = {
                 { {0.5f, 0, -0.866f}, {0, -1, 0}, {0.866f, 0, 0.5f} },
