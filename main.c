@@ -463,15 +463,15 @@ void galaxyInit(int count, nsim* Nsim, float radius, float mass, vec3 center) {
     G = VIEW_SCALE * VIEW_SCALE * VIEW_SCALE;   // same orbit times at any size
     Nsim->mass += mass;
 
-    float coreMass = 0.90 * mass;
-    float starmassadjust = 0.1 * mass / count;
+    float coreMass = 0.925 * mass;
+    float starmassadjust = 0.075 * mass / count;
     starInit(center, (vec3){0, 0, 0}, coreMass, 6 * VIEW_SCALE, Nsim);
     vec3 momentum = {0, 0, 0};
     float radiusAdjust = 0.8f;
 
     for (int i = 0; i < count; i++) {
         float u = randf(0, 1);
-        float r = (10 + 300 * u) * VIEW_SCALE;
+        float r = (20 + radius * u) * VIEW_SCALE;
         float angle = randf(0, 2 * 3.1415927f);
         float m = starmassadjust * kroupaMass() / 0.456; //0.456 is the average mass of the kroupaMass function, so dividing to make avg mass 1
 
@@ -525,6 +525,7 @@ void posUpdate(nsim* Nsim) {
 }
 
 void galaxyRegen(int count, nsim* Nsim) {
+    Nsim->mass = 0;
     for (int i = 0; i < Nsim->bodies->used; i++) {
         PointsDelete(&Nsim->bodies->pts[i].Body->voxels);
         free(Nsim->bodies->pts[i].Body);
@@ -589,7 +590,7 @@ void starorthocamshot(cam Cam, nsim Sim, SDL_Renderer* renderer) {
     }
     for (int i = 0; i < Cam.shot[0] * Cam.shot[1]; i++) {
         if (screen[i] > 0) {
-            color starC = starcolor(starmasses[i] / (0.1f * Sim.mass / Sim.bodies->used) * 0.456f);
+            color starC = starcolor(starmasses[i] / (0.075f * Sim.mass / Sim.bodies->used) * 0.456f);
             float b = screen[i];
             SDL_Rect square = {
                 (i % Cam.shot[0]) * Cam.pixelSize,
@@ -643,21 +644,22 @@ int main(int argc, char* args[]) {
             nbodyInit(&bodies);
 
             nsim sim = {&bodies, &testscene, 0.125 * BASE_STEP, 1, 0};
-            int stars = 1500;
-            galaxyInit(stars, &sim, 100, 5000, (vec3) {100, 100, 200});
+            int stars = 1000;
+        
+            vec3 position1 = {20, 0, 0};
+            galaxyInit(stars, &sim, 150, 5000, position1);
             for (int i = 0; i < stars; i++) {
-                sim.bodies->pts[i].pos = add3(
-                    xRot(
-                        sub3(
-                            sim.bodies->pts[i].pos, 
-                            (vec3) {100, 100, 200}
-                        ),
-                        -30), 
-                    (vec3) {100, 100, 200}
-                );
-                sim.bodies->pts[i].v = (vec3) {-0.01, -0.02, -0.02};
+                ptmass* P = &sim.bodies->pts[i];
+                P->pos = add3(xRot(sub3(P->pos, position1),-10), position1);
+                P->v = add3(xRot(P->v, -10), (vec3) {0, -4, 0});
             }
-            galaxyInit(stars, &sim, 100, 5000, (vec3) {0, -100, 0});
+            vec3 position2 = {-20, 0, 0};
+            galaxyInit(stars, &sim, 150, 5000, position2);
+            for (int i = stars; i < 2 * stars; i++) {
+                ptmass* P = &sim.bodies->pts[i];
+                P->pos = add3(xRot(sub3(P->pos, position2),-10), position2);
+                P->v = add3(xRot(P->v, -10), (vec3) {0, 4, 0});
+            }
 
             cam testcam = {
                 { {0.5f, 0, -0.866f}, {0, -1, 0}, {0.866f, 0, 0.5f} },
