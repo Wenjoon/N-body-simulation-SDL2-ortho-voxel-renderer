@@ -21,6 +21,7 @@ typedef struct Vector3{
     float y;
     float z;
 } vec3;
+
 //row matrix
 typedef struct Matrix33{
     vec3 x;
@@ -335,7 +336,7 @@ const int SCREEN_WIDTH = 1200;
 const int SCREEN_HEIGHT = 800;
 const int PIXEL_SIZE = 2;
 
-#define VIEW_SCALE ((float)SCREEN_WIDTH / PIXEL_SIZE / 800.0f)
+#define VIEW_SCALE ((float)SCREEN_WIDTH / PIXEL_SIZE / SCREEN_HEIGHT)
 
 void camSetResolution(cam* C, int pixelSize) {
     C->pixelSize = pixelSize;
@@ -417,7 +418,7 @@ void orthocamshot(cam Cam, SDL_Renderer* renderer) {
 
 //NEW SECTION: N-body simulation, defaulting to kg & meters
 float G = 1; //galaxy scale
-const float BASE_STEP = 0.5;   // simulated time per frame
+const float BASE_STEP = 0.5;
 
 typedef struct pointmass {
     body* Body;  
@@ -431,7 +432,6 @@ List(ptmass, nbody)
 typedef struct nbodysim {
     nbody* bodies;
     VScene* scn;
-    float rscale;
     float tscale;
     float visualUpscale;
 } nsim;
@@ -447,20 +447,33 @@ void starInit(vec3 pos, vec3 v, float m, float radius, nsim* Nsim) {
     nbodyAdd(Nsim->bodies, P);
 }
 
+float kroupaMass(void) {
+    float seed = randf(0, 1);
+    float m = 0;
+    if (seed < 0.766) {
+        m = powf(powf(0.08, -0.3) + randf(0, 1) * (powf(0.5, -0.3) - powf(0.08, -0.3)), -1 / 0.3);
+    }
+    else {
+        m = powf(powf(0.5, -1.3) + randf(0, 1) * (powf(8, -1.3) - powf(0.5, -1.3)), -1 / 1.3);
+    }
+    return m;
+} 
+
 void galaxyInit(int count, nsim* Nsim) {
-    const float coreMass = 1000.0f;
     G = VIEW_SCALE * VIEW_SCALE * VIEW_SCALE;   // same orbit times at any size
+    const float coreMass = 19 * count;
     starInit((vec3){0, 0, 0}, (vec3){0, 0, 0}, coreMass, 6 * VIEW_SCALE, Nsim);
 
     vec3 momentum = {0, 0, 0};
+
     for (int i = 0; i < count; i++) {
         float u = randf(0, 1);
-        float r = (80 + 150 * u) * VIEW_SCALE;
-        float angle = (i % 2) * 3.1415927f + 4 * u + randf(-0.5f, 0.5f);
-        float m = randf(0.5f, 1.5f);
+        float r = (15 + 400 * u) * VIEW_SCALE;
+        float angle = randf(0, 2 * 3.1415927f);
+        float m = kroupaMass() / 0.456; //0.456 is the average mass of the kroupaMass function, so dividing to make avg mass 1
 
         float speed = sqrtf(G * (coreMass + count * u) / r);
-        vec3 pos = {r * cosf(angle), r * sinf(angle), randf(-5, 5) * VIEW_SCALE};
+        vec3 pos = {r * cosf(angle), r * sinf(angle), randf(-20, 20) * VIEW_SCALE};
         vec3 v = {speed * sinf(angle), -speed * cosf(angle), 0};
 
         momentum = add3(momentum, scal3(m, v));
@@ -473,37 +486,33 @@ void galaxyInit(int count, nsim* Nsim) {
 
 vec3 gforce(vec3 pos, ptmass P) {
     vec3 d = sub3(P.pos, pos);
-    float soft = 5.0f * VIEW_SCALE;
+    float soft = 1 * VIEW_SCALE;
     float r2 = dot3(d, d) + soft * soft;
     return scal3(G * P.m / (r2 * sqrtf(r2)), d);
 }
 
-vec3 toScreen(vec3 pos) {
-    return pos;
-}
-
 void posUpdate(nsim* Nsim) {
     ptmass* p = Nsim->bodies->pts;
-    int n = Nsim->bodies->used;
+    int simbodies = Nsim->bodies->used;
 
     int steps = (int)ceilf(Nsim->tscale / BASE_STEP);
     float dt = Nsim->tscale / steps;
 
     for (int s = 0; s < steps; s++) {
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; i < simbodies; i++) {
             p[i].a = (vec3){0, 0, 0};
-            for (int q = 0; q < n; q++)
+            for (int q = 0; q < simbodies; q++) {
                 if (q != i) p[i].a = add3(p[i].a, gforce(p[i].pos, p[q]));
+            }
         }
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; i < simbodies; i++) {
             p[i].v = add3(p[i].v, scal3(dt, p[i].a));
             p[i].pos = add3(p[i].pos, scal3(dt, p[i].v));
         }
     }
 
-    for (int i = 0; i < n; i++) {
-        vec3 target = toScreen(p[i].pos);
-        bodytranslate(p[i].Body, sub3(target, p[i].Body->center));
+    for (int i = 0; i < simbodies; i++) {
+        bodytranslate(p[i].Body, sub3(p[i].pos, p[i].Body->center));
     }
 }
 
@@ -519,6 +528,75 @@ void galaxyRegen(int count, nsim* Nsim) {
     galaxyInit(count, Nsim);
 }
 
+typedef struct {
+    int r; 
+    int g; 
+    int b;
+} color;
+
+color starcolor(float mass) {
+    if (mass < 0.45) return (color) {255, 194, 128}; // Meaningfully
+    if (0.45 <= mass && mass < 0.8) return (color) {255, 222, 188}; //Kissed
+    if (0.8 <= mass && mass < 1.04) return (color) {255, 240, 232}; //Get
+    if (1.04 <= mass && mass < 1.4) return (color) {255, 249, 255}; //Feminism
+    if (1.4 <= mass && mass < 2.1) return (color) {223, 229, 255}; //Accepting
+    if (2.1 <= mass && mass < 16) return (color) {176, 197, 255}; // Boys
+    if (16 <= mass) return (color) {159, 185, 255}; // Only
+}
+
+void starorthocamshot(cam Cam, nsim Sim, SDL_Renderer* renderer) {
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+
+    float* screen = calloc(Cam.shot[0] * Cam.shot[1], sizeof(float));
+    float* starmasses = calloc(Cam.shot[0] * Cam.shot[1], sizeof(float));
+
+    for (int i = 0; i < Cam.shot[0] * Cam.shot[1]; i++) {
+        screen[i] = 0;
+    }
+
+    for (int bod = 0; bod < Sim.bodies->used; bod ++) {
+        body* B = Sim.bodies->pts[bod].Body;
+        vec3 c = basechange(sub3(B->center, Cam.center), Cam.basis);
+        float r = B->furthestPoint;
+        int halfW = Cam.shot[0] / 2, halfH = Cam.shot[1] / 2;
+        //if (c.x >= -r && c.x <= Cam.renderDistance + r &&
+        if (c.x >= -r &&
+            fabsf(c.y) <= halfW + 1 + r &&
+            fabsf(c.z) <= halfH + 1 + r) {
+            for (int i = 0; i < B->voxels.used; i++) {
+                vec3 ph = intbasechange(sub3(B->voxels.pts[i], Cam.center), Cam);
+                //if (ph.x < 0 || ph.x > Cam.renderDistance) continue;
+                if (ph.x < 0 || ph.x > Cam.renderDistance * 2) continue;
+
+                int x = halfW + (int)ph.y;
+                int y = halfH - (int)ph.z;
+                float brightness = fmax((1 - ph.x / Cam.renderDistance), 20.0f / 255);
+
+                if (x >= 0 && x < Cam.shot[0] && y >= 0 && y < Cam.shot[1] &&
+                    screen[y * Cam.shot[0] + x] < brightness) {
+                    screen[y * Cam.shot[0] + x] = brightness;
+                    starmasses[y * Cam.shot[0] + x] = Sim.bodies->pts[bod].m;                }
+            }
+        }
+    }
+    for (int i = 0; i < Cam.shot[0] * Cam.shot[1]; i++) {
+        if (screen[i] > 0) {
+            color starC = starcolor(starmasses[i] * 0.456f);
+            float b = screen[i];
+            SDL_Rect square = {
+                (i % Cam.shot[0]) * Cam.pixelSize,
+                (i / Cam.shot[0]) * Cam.pixelSize,
+                Cam.pixelSize, Cam.pixelSize
+            };
+            SDL_SetRenderDrawColor(renderer, (int) (starC.r * b), (int) (starC.g * b), (int) (starC.b * b), 255);
+            SDL_SetRenderDrawColor(renderer, starC.r, starC.g, starC.b, 255);
+            SDL_RenderFillRect(renderer, &square);
+        }
+    }
+    free(screen);
+    free(starmasses);
+}
 //window rendering
 int main(int argc, char* args[]) {
 
@@ -557,25 +635,25 @@ int main(int argc, char* args[]) {
             nbody bodies;
             nbodyInit(&bodies);
 
-            nsim sim = { &bodies, &testscene, 1.0f, BASE_STEP, 1};
-            int stars = 500;
+            nsim sim = { &bodies, &testscene, 0.125 * BASE_STEP, 1};
+            int stars = 3000;
             galaxyInit(stars, &sim);
 
             cam testcam = {
                 { {0.5f, 0, -0.866f}, {0, -1, 0}, {0.866f, 0, 0.5f} },
                 {-200 * VIEW_SCALE, 0, 346.4f * VIEW_SCALE},
-                {0, 0},              // set by camSetResolution
+                {0, 0},  
                 800 * VIEW_SCALE,
                 &testscene
             };
             camSetResolution(&testcam, PIXEL_SIZE);
-            camSetResolution(&testcam, PIXEL_SIZE);
-
-            camSetResolution(&testcam, 2);
             
             cam startcam = testcam;
             
-            if (TTF_Init() < 0) printf("ttf: %s\n", TTF_GetError());
+            if (TTF_Init() < 0) {
+                printf("ttf: %s\n", TTF_GetError());
+            }
+
             TTF_Font* font = TTF_OpenFont("C:/Windows/Fonts/arial.ttf", 20);
             SDL_Texture* help = NULL;
             SDL_Rect helpRect = {10, 0, 0, 0};
@@ -632,11 +710,11 @@ int main(int argc, char* args[]) {
 
                     if (k == SDLK_1) sim.tscale *= 0.5f;
                     if (k == SDLK_2) sim.tscale = fminf(sim.tscale * 2, BASE_STEP * 16);
-                    if (k == SDLK_3) sim.tscale = BASE_STEP; 
+                    if (k == SDLK_3) sim.tscale = 0.25 * BASE_STEP; 
                     if (k == SDLK_h) showHelp = !showHelp;
                     if (k == SDLK_r) {
                         galaxyRegen(stars, &sim);
-                        testcam = startcam;
+                        //testcam = startcam;
                     }
                     }
                 }
@@ -680,7 +758,7 @@ int main(int argc, char* args[]) {
                 posUpdate(&sim);
                 
 
-                orthocamshot(testcam, renderer);
+                starorthocamshot(testcam, sim, renderer);
                 if (showHelp && help != NULL) SDL_RenderCopy(renderer, help, NULL, &helpRect);
                 SDL_RenderPresent(renderer);
             }

@@ -12,7 +12,7 @@
 
 # =============================================================================
 # Project: game
-# Configurations: Debug
+# Configurations: Release
 # =============================================================================
 
 #############################################
@@ -24,7 +24,7 @@ ninja_required_version = 1.5
 #############################################
 # Set configuration variable for custom commands.
 
-CONFIGURATION = Debug
+CONFIGURATION = Release
 # =============================================================================
 # Include auxiliary files.
 
@@ -49,10 +49,10 @@ cmake_ninja_workdir = C$:/Users/hugok/Desktop/SDL2/build/
 
 build cmake_object_order_depends_target_game: phony || .
 
-build CMakeFiles/game.dir/main.c.obj: C_COMPILER__game_unscanned_Debug C$:/Users/hugok/Desktop/SDL2/main.c || cmake_object_order_depends_target_game
-  CONFIG = Debug
+build CMakeFiles/game.dir/main.c.obj: C_COMPILER__game_unscanned_Release C$:/Users/hugok/Desktop/SDL2/main.c || cmake_object_order_depends_target_game
+  CONFIG = Release
   DEP_FILE = CMakeFiles\game.dir\main.c.obj.d
-  FLAGS = -g -Dmain=SDL_main
+  FLAGS = -O3 -DNDEBUG -Dmain=SDL_main
   INCLUDES = -isystem C:/msys64/ucrt64/include/SDL2 -isystem C:/msys64/ucrt64/bin/../include/SDL2 -isystem C:/msys64/ucrt64/bin/../include/freetype2 -isystem C:/msys64/ucrt64/bin/../include/libpng16 -isystem C:/msys64/ucrt64/bin/../include/harfbuzz -isystem C:/msys64/ucrt64/bin/../include/glib-2.0 -isystem C:/msys64/ucrt64/bin/../lib/glib-2.0/include
   OBJECT_DIR = CMakeFiles\game.dir
   OBJECT_FILE_DIR = CMakeFiles\game.dir
@@ -66,13 +66,13 @@ build CMakeFiles/game.dir/main.c.obj: C_COMPILER__game_unscanned_Debug C$:/Users
 #############################################
 # Link the executable game.exe
 
-build game.exe: C_EXECUTABLE_LINKER__game_Debug CMakeFiles/game.dir/main.c.obj | C$:/msys64/ucrt64/lib/libSDL2main.a C$:/msys64/ucrt64/lib/libSDL2.dll.a C$:/msys64/ucrt64/lib/libSDL2_ttf.dll.a C$:/msys64/ucrt64/lib/libmingw32.a C$:/msys64/ucrt64/lib/libSDL2main.a C$:/msys64/ucrt64/lib/libSDL2.dll.a
-  CONFIG = Debug
-  FLAGS = -g
+build game.exe: C_EXECUTABLE_LINKER__game_Release CMakeFiles/game.dir/main.c.obj | C$:/msys64/ucrt64/lib/libSDL2main.a C$:/msys64/ucrt64/lib/libSDL2.dll.a C$:/msys64/ucrt64/lib/libSDL2_ttf.dll.a C$:/msys64/ucrt64/lib/libmingw32.a C$:/msys64/ucrt64/lib/libSDL2main.a C$:/msys64/ucrt64/lib/libSDL2.dll.a
+  CONFIG = Release
+  FLAGS = -O3 -DNDEBUG
   LINK_FLAGS = -mwindows
   LINK_LIBRARIES = C:/msys64/ucrt64/lib/libSDL2main.a  C:/msys64/ucrt64/lib/libSDL2.dll.a  -lshell32  -Wl,--undefined=WinMain  C:/msys64/ucrt64/lib/libSDL2_ttf.dll.a  C:/msys64/ucrt64/lib/libmingw32.a  C:/msys64/ucrt64/lib/libSDL2main.a  C:/msys64/ucrt64/lib/libSDL2.dll.a  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
   OBJECT_DIR = CMakeFiles\game.dir
-  POST_BUILD = cd .
+  POST_BUILD = C:\WINDOWS\system32\cmd.exe /C "cd /D C:\Users\hugok\Desktop\SDL2\build && C:\msys64\ucrt64\bin\cmake.exe -E make_directory C:/Users/hugok/Desktop/SDL2/galaxy && C:\msys64\ucrt64\bin\cmake.exe -E copy_if_different C:/Users/hugok/Desktop/SDL2/build/game.exe C:/Users/hugok/Desktop/SDL2/galaxy/game.exe"
   PRE_LINK = cd .
   TARGET_FILE = game.exe
   TARGET_IMPLIB = libgame.dll.a

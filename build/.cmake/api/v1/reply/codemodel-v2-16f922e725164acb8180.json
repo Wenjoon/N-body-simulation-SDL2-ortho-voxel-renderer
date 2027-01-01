@@ -7,35 +7,35 @@
 				{
 					"directoryIndex" : 0,
 					"id" : "PkgConfig::TTF::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-PkgConfig__TTF-Debug-b3342067ebf9f1175e0a.json",
+					"jsonFile" : "target-PkgConfig__TTF-Release-b3342067ebf9f1175e0a.json",
 					"name" : "PkgConfig::TTF",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "SDL2::SDL2::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-SDL2__SDL2-Debug-9db04f2aa58a7c09b60d.json",
+					"jsonFile" : "target-SDL2__SDL2-Release-9db04f2aa58a7c09b60d.json",
 					"name" : "SDL2::SDL2",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "SDL2::SDL2-static::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-SDL2__SDL2-static-Debug-5b8e320028c7c4809665.json",
+					"jsonFile" : "target-SDL2__SDL2-static-Release-5b8e320028c7c4809665.json",
 					"name" : "SDL2::SDL2-static",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "SDL2::SDL2main::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-SDL2__SDL2main-Debug-87774b95a6f85fd33df4.json",
+					"jsonFile" : "target-SDL2__SDL2main-Release-87774b95a6f85fd33df4.json",
 					"name" : "SDL2::SDL2main",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "SDL2::SDL2test::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-SDL2__SDL2test-Debug-c78e0898ac4c012428bd.json",
+					"jsonFile" : "target-SDL2__SDL2test-Release-c78e0898ac4c012428bd.json",
 					"name" : "SDL2::SDL2test",
 					"projectIndex" : 0
 				}
@@ -52,7 +52,7 @@
 						4
 					],
 					"build" : ".",
-					"jsonFile" : "directory-.-Debug-f6f22219c74102c3da70.json",
+					"jsonFile" : "directory-.-Release-f6f22219c74102c3da70.json",
 					"minimumCMakeVersion" : 
 					{
 						"string" : "3.16"
@@ -65,7 +65,7 @@
 					]
 				}
 			],
-			"name" : "Debug",
+			"name" : "Release",
 			"projects" : 
 			[
 				{
@@ -93,7 +93,7 @@
 				{
 					"directoryIndex" : 0,
 					"id" : "game::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-game-Debug-641328a417f7a05eaea2.json",
+					"jsonFile" : "target-game-Release-24f007e2fefa94b894a6.json",
 					"name" : "game",
 					"projectIndex" : 0
 				}
