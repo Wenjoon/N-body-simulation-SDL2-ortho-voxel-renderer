@@ -15,20 +15,17 @@ typedef struct Vector2{
     float x;
     float y;
 } vec2;
-
 typedef struct Vector3{
     float x;
     float y;
     float z;
 } vec3;
-
 //row matrix
 typedef struct Matrix33{
     vec3 x;
     vec3 y; 
     vec3 z;
 } mat33;
-
 vec3 scal3(float a, vec3 B) {
     return (vec3) {
         B.x * a,
@@ -36,11 +33,9 @@ vec3 scal3(float a, vec3 B) {
         B.z * a
     };
 }
-
 float dot3(vec3 A, vec3 B) {
     return A.x * B.x + A.y * B.y + A.z * B.z;
 }
-
 vec3 cross(vec3 A, vec3 B) {
     return (vec3) {
         A.y * B.z - A.z * B.y,
@@ -48,7 +43,6 @@ vec3 cross(vec3 A, vec3 B) {
         A.x * B.y - A.y * B.x
     };
 }
-
 float mag3(vec3 A) {
     return sqrt(pow(A.x, 2) + pow(A.y, 2) + pow(A.z, 2));
 }
@@ -56,26 +50,21 @@ float mag3(vec3 A) {
 vec3 proj3(vec3 A, vec3 B) {
     return scal3(dot3(A, B) / powf(mag3(B), 2), B);
 }
-
 vec3 add3(vec3 A, vec3 B) {
     return (vec3) {A.x + B.x, A.y + B.y, A.z + B.z};
 }
-
 vec3 sub3(vec3 A, vec3 B) {
     return (vec3) {A.x - B.x, A.y - B.y, A.z - B.z};
 }
-
 vec3 vecnorm(vec3 A) {
     return scal3(1 / mag3(A), A);
 }
-
 bool vecsame(vec3 A, vec3 B) {
     if (A.x == B.x && A.y == B.y && A.z == B.z) {
         return true;
     }
     return false;
 }
-
 vec3 basechange(vec3 A, vec3 base[3]) {
     return (vec3) {
         dot3(A, base[0]),
@@ -83,7 +72,6 @@ vec3 basechange(vec3 A, vec3 base[3]) {
         dot3(A, base[2])
     };
 }
-
 vec3 mvmult(mat33 M, vec3 A) {
     return (vec3) {
         dot3(M.x, A),
@@ -91,7 +79,6 @@ vec3 mvmult(mat33 M, vec3 A) {
         dot3(M.z, A)
     };
 }
-
 //rotations
 vec3 xRot(vec3 A, float angle) {
     float rads = 3.1415927 * angle / 180;
@@ -102,7 +89,6 @@ vec3 xRot(vec3 A, float angle) {
     };
     return mvmult(rotationMatrix, A);
 }
-
 vec3 yRot(vec3 A, float angle) {
     float rads = 3.1415927 * angle / 180;
     mat33 rotationMatrix = {
@@ -112,7 +98,6 @@ vec3 yRot(vec3 A, float angle) {
     };
     return mvmult(rotationMatrix, A);
 }
-
 vec3 zRot(vec3 A, float angle) {
     float rads = 3.1415927 * angle / 180;
     mat33 rotationMatrix = {
@@ -122,7 +107,6 @@ vec3 zRot(vec3 A, float angle) {
     };
     return mvmult(rotationMatrix, A);
 }
-
 vec3 rotateAround(vec3 v, vec3 axis, float angle) {
     float rads = 3.1415927 * angle / 180;
     float c = cosf(rads), s = sinf(rads);
@@ -334,7 +318,7 @@ typedef struct Camera {
 
 const int SCREEN_WIDTH = 1200;
 const int SCREEN_HEIGHT = 800;
-const int PIXEL_SIZE = 2;
+const int PIXEL_SIZE = 1;
 
 #define VIEW_SCALE ((float)SCREEN_WIDTH / PIXEL_SIZE / SCREEN_HEIGHT)
 
@@ -494,7 +478,7 @@ void galaxyInit(int count, nsim* Nsim, float radius, float mass, vec3 center) {
 
 vec3 gforce(vec3 pos, ptmass P) {
     vec3 d = sub3(P.pos, pos);
-    float soft = 10 * VIEW_SCALE;
+    float soft = 2 * VIEW_SCALE;
     float r2 = dot3(d, d) + soft * soft;
     return scal3(G * P.m / (r2 * sqrtf(r2)), d);
 }
@@ -533,7 +517,7 @@ void galaxyRegen(int count, nsim* Nsim) {
     Nsim->bodies->used = 0;   // empty both lists, keeping their memory
     Nsim->scn->used = 0;
 
-    galaxyInit(count, Nsim, 300, 10000, (vec3) {0, 0, 0});
+    galaxyInit(count, Nsim, 50, 10000, (vec3) {0, 0, 0});
 }
 
 typedef struct {
@@ -644,21 +628,22 @@ int main(int argc, char* args[]) {
             nbodyInit(&bodies);
 
             nsim sim = {&bodies, &testscene, 0.125 * BASE_STEP, 1, 0};
-            int stars = 1000;
+            int stars1 = 1000;
+            int stars2 = 2000;
         
-            vec3 position1 = {20, 0, 0};
-            galaxyInit(stars, &sim, 150, 5000, position1);
-            for (int i = 0; i < stars; i++) {
+            vec3 position1 = {150, 100, 50};
+            galaxyInit(stars1, &sim, 75, 3000, position1);
+            for (int i = 0; i < stars1; i++) {
                 ptmass* P = &sim.bodies->pts[i];
-                P->pos = add3(xRot(sub3(P->pos, position1),-10), position1);
-                P->v = add3(xRot(P->v, -10), (vec3) {0, -4, 0});
+                P->pos = add3(xRot(sub3(P->pos, position1), -45), position1);
+                P->v = add3(xRot(P->v, -45), (vec3) {0, -2.5, 0});
             }
-            vec3 position2 = {-20, 0, 0};
-            galaxyInit(stars, &sim, 150, 5000, position2);
-            for (int i = stars; i < 2 * stars; i++) {
+            vec3 position2 = {-50, -50, -150};
+            galaxyInit(stars2, &sim, 100, 7000, position2);
+            for (int i = stars1; i < stars1 + stars2; i++) {
                 ptmass* P = &sim.bodies->pts[i];
-                P->pos = add3(xRot(sub3(P->pos, position2),-10), position2);
-                P->v = add3(xRot(P->v, -10), (vec3) {0, 4, 0});
+                P->pos = add3(xRot(sub3(P->pos, position2), 30), position2);
+                P->v = add3(xRot(P->v, 30), (vec3) {0, 0.5, 0});
             }
 
             cam testcam = {
@@ -716,70 +701,68 @@ int main(int argc, char* args[]) {
                 float rot  = TURN_SPEED * dt;
 
                 while(SDL_PollEvent(&e)) {
+                    
                     //close window sequence
                     if(e.type == SDL_QUIT || e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) {
                         running = false;
                     }
                     if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                         SDL_Keycode k = e.key.keysym.sym;
-                        if ((k == SDLK_EQUALS || k == SDLK_PLUS || k == SDLK_KP_PLUS) && testcam.pixelSize < 16)
+                        if ((k == SDLK_EQUALS || k == SDLK_PLUS || k == SDLK_KP_PLUS) && testcam.pixelSize <= 16)
                             camSetResolution(&testcam, testcam.pixelSize * 2);   // zoom in
                         if ((k == SDLK_MINUS || k == SDLK_KP_MINUS) && testcam.pixelSize > 1)
                             camSetResolution(&testcam, testcam.pixelSize / 2);   // zoom out
                     }
                     if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                         SDL_Keycode k = e.key.keysym.sym;
-
-                    if (k == SDLK_1) sim.tscale *= 0.5f;
-                    if (k == SDLK_2) sim.tscale = fminf(sim.tscale * 2, BASE_STEP * 16);
-                    if (k == SDLK_3) sim.tscale = 0.25 * BASE_STEP; 
-                    if (k == SDLK_h) showHelp = !showHelp;
-                    if (k == SDLK_r) {
-                        galaxyRegen(stars, &sim);
-                        //testcam = startcam;
-                    }
+                        if (k == SDLK_1) sim.tscale *= 0.5f;
+                        if (k == SDLK_2) sim.tscale = fminf(sim.tscale * 2, BASE_STEP * 16);
+                        if (k == SDLK_3) sim.tscale = 0.25 * BASE_STEP; 
+                        if (k == SDLK_h) showHelp = !showHelp;
+                        if (k == SDLK_r) {
+                            galaxyRegen(3000, &sim);
+                            //testcam = startcam;
+                        }
                     }
                 }
-                //uint8 is an unsigned 8 bit integer! sdl thing for later notes
-                const Uint8* keys = SDL_GetKeyboardState(NULL);
-                //allows for multiple key presses.
-                if (keys[SDL_SCANCODE_W]) testcam.center = add3(testcam.center, scal3(move, testcam.basis[0]));
-                if (keys[SDL_SCANCODE_S]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[0]));
-                if (keys[SDL_SCANCODE_D]) testcam.center = add3(testcam.center, scal3(move, testcam.basis[1]));
-                if (keys[SDL_SCANCODE_A]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[1]));
-                if (keys[SDL_SCANCODE_SPACE])  testcam.center = add3(testcam.center, scal3(move, testcam.basis[2]));
-                if (keys[SDL_SCANCODE_LSHIFT]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[2]));
+                //Motion controls
+                if (true) {
+                    //uint8 is an unsigned 8 bit integer! sdl thing for later notes
+                    const Uint8* keys = SDL_GetKeyboardState(NULL);
+                    //allows for multiple key presses.
+                    if (keys[SDL_SCANCODE_W]) testcam.center = add3(testcam.center, scal3(move, testcam.basis[0]));
+                    if (keys[SDL_SCANCODE_S]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[0]));
+                    if (keys[SDL_SCANCODE_D]) testcam.center = add3(testcam.center, scal3(move, testcam.basis[1]));
+                    if (keys[SDL_SCANCODE_A]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[1]));
+                    if (keys[SDL_SCANCODE_SPACE])  testcam.center = add3(testcam.center, scal3(move, testcam.basis[2]));
+                    if (keys[SDL_SCANCODE_LSHIFT]) testcam.center = sub3(testcam.center, scal3(move, testcam.basis[2]));
 
-                float turn = 0;
-                float pitch = 0;
+                    float turn = 0;
+                    float pitch = 0;
 
-                if (keys[SDL_SCANCODE_LEFT])  turn -= rot;
-                if (keys[SDL_SCANCODE_RIGHT]) turn += rot;
-                if (keys[SDL_SCANCODE_UP])    pitch -= rot;
-                if (keys[SDL_SCANCODE_DOWN])  pitch += rot;
+                    if (keys[SDL_SCANCODE_LEFT])  turn -= rot;
+                    if (keys[SDL_SCANCODE_RIGHT]) turn += rot;
+                    if (keys[SDL_SCANCODE_UP])    pitch -= rot;
+                    if (keys[SDL_SCANCODE_DOWN])  pitch += rot;
 
-                float h = testcam.renderDistance / 2;
-                vec3 oldForward = testcam.basis[0];
+                    float h = testcam.renderDistance / 2;
+                    vec3 oldForward = testcam.basis[0];
 
-                for (int i = 0; i < 3; i++)
-                    testcam.basis[i] = zRot(testcam.basis[i], turn);
+                    for (int i = 0; i < 3; i++)
+                        testcam.basis[i] = zRot(testcam.basis[i], turn);
 
-                vec3 forward = rotateAround(testcam.basis[0], testcam.basis[1], pitch);
-                vec3 up      = rotateAround(testcam.basis[2], testcam.basis[1], pitch);
-                if (fabsf(forward.z) < 0.99f) {
-                    testcam.basis[0] = forward;
-                    testcam.basis[2] = up;
+                    vec3 forward = rotateAround(testcam.basis[0], testcam.basis[1], pitch);
+                    vec3 up      = rotateAround(testcam.basis[2], testcam.basis[1], pitch);
+                    if (fabsf(forward.z) < 0.99f) {
+                        testcam.basis[0] = forward;
+                        testcam.basis[2] = up;
+                    }
+                    // keep the point h units ahead fixed
+                    testcam.center = add3(testcam.center, scal3(h, sub3(oldForward, testcam.basis[0])));
                 }
-
-                // keep the point h units ahead fixed
-                testcam.center = add3(testcam.center, scal3(h, sub3(oldForward, testcam.basis[0])));
-
                 
-
                 //motion stuff here
                 posUpdate(&sim);
-                
-
                 starorthocamshot(testcam, sim, renderer);
                 if (showHelp && help != NULL) SDL_RenderCopy(renderer, help, NULL, &helpRect);
                 SDL_RenderPresent(renderer);
